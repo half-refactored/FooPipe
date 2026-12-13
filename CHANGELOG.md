@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.27
+
+- media.ccc talks now really play as video with sound. 0.1.26 still
+  played the MP3: playback goes through yt-dlp, which reports the sound
+  of media.ccc's video files as unknown, and that was read as "silent".
+  The video quality setting now takes effect for media.ccc too.
+
 ## 0.1.26
 
 - media.ccc talks play as video with sound instead of only the MP3: audio
