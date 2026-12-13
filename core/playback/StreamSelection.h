@@ -18,4 +18,10 @@ QString defaultVideoQuality();
 QString choosePlaybackUrl(const QVariantList& videoStreams,
                           const QVariantList& audioStreams,
                           const QString& quality);
+
+// Picks the audio stream to play when video is not wanted or doesn't work
+// (QVariantMaps with "url", "mimeType", "extension", "bitrate", "protocol").
+// Prefers one plain file over a stream playlist, AAC/MP3 over Opus/WebM
+// (decoded everywhere), then the highest bitrate. Empty if there is none.
+QString chooseAudioUrl(const QVariantList& audioStreams);
 }

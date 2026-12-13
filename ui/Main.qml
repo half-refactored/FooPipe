@@ -222,6 +222,8 @@ ApplicationWindow {
     function playSelected(keepQueue) {
         if (!selectedResult)
             return
+        videoFailed = false
+        audioFallbackTried = false
 
         if (!keepQueue)
             clearQueue()
@@ -2001,6 +2003,12 @@ ApplicationWindow {
                                         wrapMode: Text.WordWrap
                                     }
                                     Switch {
+                                        text: "Audio only (no video)"
+                                        checked: foopipeApp.getSetting("audioOnly", "false").toString() === "true"
+                                        onToggled: setPreference("audioOnly", checked ? "true" : "false")
+                                        contentItem: Text { text: parent.text; color: primaryText; leftPadding: parent.indicator.width + 8; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap }
+                                    }
+                                    Switch {
                                         text: "Background playback"
                                         checked: foopipeApp.getSetting("backgroundPlayback", "false").toString() === "true"
                                         onToggled: setPreference("backgroundPlayback", checked ? "true" : "false")
@@ -2431,6 +2439,59 @@ ApplicationWindow {
                     }
                 }
 
+                // Shown when the video didn't start (#48): play the sound only,
+                // once or from now on.
+                Rectangle {
+                    Layout.fillWidth: true
+                    visible: videoFailed && !playerFullScreen
+                    implicitHeight: videoFailedColumn.implicitHeight + 24
+                    radius: 8
+                    color: surfaceBackground
+                    border.color: serviceAccent
+
+                    ColumnLayout {
+                        id: videoFailedColumn
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 8
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: "The video did not start. Some devices can't play video, but the sound may still work."
+                            color: primaryText
+                            wrapMode: Text.WordWrap
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            AccentButton {
+                                Layout.fillWidth: true
+                                glyph: "\u266b"
+                                text: "Play audio only"
+                                onClicked: {
+                                    videoFailed = false
+                                    audioFallbackTried = true
+                                    awaitingPlayback = true
+                                    foopipeApp.playAudioOnly()
+                                }
+                            }
+                            AccentButton {
+                                Layout.fillWidth: true
+                                primary: false
+                                text: "Always audio only"
+                                onClicked: {
+                                    setPreference("audioOnly", "true")
+                                    videoFailed = false
+                                    audioFallbackTried = true
+                                    awaitingPlayback = true
+                                    foopipeApp.playAudioOnly()
+                                    showToast("Audio only is on. Switch it off in Settings \u203a Player.")
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Ubuntu Touch's media plugin ignores per-player volume (its
                 // setVolume drops the value) and reports 1.0 as "1%", so the
                 // slider could never work there. Point to the volume keys instead.
@@ -2657,6 +2718,19 @@ ApplicationWindow {
     // showing the old picture. If a new source shows no progress, reload it
     // once; if that fails too, stop and say so instead of looking stuck.
     property int startRetries: 0
+    // The watchdog's reload passes through an empty source, which media-hub
+    // answers with "Failed to open uri"; ignore errors while it reloads (#49).
+    property bool reloadingSource: false
+    // The video didn't start even after the reload: offer the audio stream
+    // instead (some devices can't decode video at all, #48).
+    property bool videoFailed: false
+    property bool audioFallbackTried: false
+
+    Timer {
+        id: reloadGuard
+        interval: 3000
+        onTriggered: reloadingSource = false
+    }
 
     Timer {
         id: startWatchdog
@@ -2670,6 +2744,8 @@ ApplicationWindow {
                 startRetries += 1
                 foopipeApp.status = "The stream did not start, trying again..."
                 sourceChangedAt = Date.now()
+                reloadingSource = true
+                reloadGuard.restart()
                 mediaPlayer.stop()
                 mediaPlayer.source = ""
                 mediaPlayer.source = source
@@ -2677,7 +2753,11 @@ ApplicationWindow {
                 restart()
             } else {
                 awaitingPlayback = false
-                foopipeApp.status = "Could not start this stream. Press Play to try again."
+                const audio = foopipeApp.extractedVideo.audioStreams || []
+                videoFailed = !audioFallbackTried && audio.length > 0
+                foopipeApp.status = videoFailed
+                    ? "The video did not start on this device."
+                    : "Could not start this stream. Press Play to try again."
                 foopipeApp.stopPlayback()
             }
         }
@@ -2726,6 +2806,8 @@ ApplicationWindow {
             userStopped = false
         }
         onError: {
+            if (reloadingSource)
+                return
             if (error !== MediaPlayer.NoError) {
                 awaitingPlayback = false
                 foopipeApp.status = errorString
