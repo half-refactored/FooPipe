@@ -171,7 +171,11 @@ bool YouTubeService::parseVideo(const QByteArray& payload, Video& video) const
             stream.bitrate = format.value(QStringLiteral("tbr")).toInt();
             stream.sizeBytes = sizeBytes;
             stream.sizeIsApproximate = sizeIsApproximate;
-            stream.hasAudio = !audioCodec.isEmpty() && audioCodec != QStringLiteral("none");
+            // yt-dlp writes "none" for a stream without sound (YouTube's
+            // video-only DASH formats). A missing or null acodec only means
+            // "unknown": media.ccc's MP4/WebM files report it that way and do
+            // have sound, so only an explicit "none" counts as silent.
+            stream.hasAudio = audioCodec != QStringLiteral("none");
             video.videoStreams.append(stream);
         }
     }
