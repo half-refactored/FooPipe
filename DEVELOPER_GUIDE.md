@@ -8,7 +8,7 @@ step-by-step guides for common jobs.
 For using the app, see [USER_GUIDE.md](USER_GUIDE.md). The Ubuntu Touch
 build-and-install reference is in [UBUNTU_TOUCH.md](UBUNTU_TOUCH.md).
 
-Written for FooPipe 0.1.25, tested on a Google Pixel 3a XL (`bonito`, arm64)
+Written for FooPipe 0.1.26, tested on a Google Pixel 3a XL (`bonito`, arm64)
 with Ubuntu Touch 24.04.
 
 ---

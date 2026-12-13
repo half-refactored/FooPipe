@@ -5,7 +5,7 @@
   "framework": "ubuntu-sdk-20.04",
   "maintainer": "half-refactored <368260538+half-refactored@users.noreply.github.com>",
   "title": "FooPipe",
-  "version": "0.1.25",
+  "version": "0.1.26",
   "hooks": {
     "foopipe": {
       "apparmor": "foopipe.apparmor",

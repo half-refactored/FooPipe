@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.26
+
+- media.ccc talks play as video with sound instead of only the MP3: audio
+  and video files are told apart, MP4 is preferred over WebM.
+- Settings → Player → Video quality: Best available, up to 1080p, 720p
+  (default) or 480p, or Lowest (data saver).
+- Groundwork for tablets: named size classes (compact, medium, expanded);
+  the phone layout is unchanged.
+- Developer tools: branch model, `scripts/setup-dev-env.sh`,
+  `scripts/install-on-phone.sh`, roadmap with milestones.
+
 ## 0.1.25
 
 - UPipe is now FooPipe: new app ID `foopipe.half-refactored`, name and

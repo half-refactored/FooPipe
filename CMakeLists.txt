@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(FooPipe VERSION 0.1.25 LANGUAGES CXX)
+project(FooPipe VERSION 0.1.26 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,6 +17,7 @@ add_library(foopipe_core STATIC
     core/extraction/ServiceRegistry.cpp
     core/extraction/YtDlpRunner.cpp
     core/playback/PlaybackEngine.cpp
+    core/playback/StreamSelection.cpp
     core/downloads/DownloadManager.cpp
     core/database/DatabaseManager.cpp
     services/soundcloud/SoundCloudService.cpp
@@ -80,6 +81,20 @@ add_executable(bandcamp_tests
 
 add_executable(mediaccc_tests
     tests/unit/test_mediaccc_service.cpp
+)
+
+add_executable(stream_selection_tests
+    tests/unit/test_stream_selection.cpp
+)
+
+target_include_directories(stream_selection_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}
+)
+
+target_link_libraries(stream_selection_tests PRIVATE
+    foopipe_core
+    Qt5::Core
+    Qt5::Test
 )
 
 add_executable(playback_download_tests
@@ -238,6 +253,7 @@ add_test(NAME foopipe_tests COMMAND foopipe_tests)
 add_test(NAME peertube_tests COMMAND peertube_tests)
 add_test(NAME bandcamp_tests COMMAND bandcamp_tests)
 add_test(NAME mediaccc_tests COMMAND mediaccc_tests)
+add_test(NAME stream_selection_tests COMMAND stream_selection_tests)
 add_test(NAME playback_download_tests COMMAND playback_download_tests)
 add_test(NAME database_tests COMMAND database_tests)
 add_test(NAME youtube_tests COMMAND youtube_tests)

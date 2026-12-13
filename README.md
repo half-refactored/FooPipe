@@ -22,7 +22,7 @@ FooPipe is a privacy-focused, native multi-service media streaming application f
 
 ## Current status
 
-FooPipe 0.1.25 runs on Ubuntu Touch 24.04 (tested on a Pixel 3a XL).
+FooPipe 0.1.26 runs on Ubuntu Touch 24.04 (tested on a Pixel 3a XL).
 
 - **Find:** search YouTube, SoundCloud, PeerTube, Bandcamp and media.ccc.de,
   with "More results" at the end of the list.

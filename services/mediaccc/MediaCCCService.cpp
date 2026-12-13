@@ -1,5 +1,7 @@
 #include "services/mediaccc/MediaCCCService.h"
 
+#include <algorithm>
+
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -59,6 +61,11 @@ bool MediaCCCService::parseVideo(const QByteArray& payload, Video& video) const
         video.author = root.value(QStringLiteral("speaker")).toString();
     }
 
+    video.durationSeconds = root.value(QStringLiteral("length")).toInt();
+
+    // media.ccc offers each talk as MP4 and WebM video (both with sound) plus
+    // MP3 and Opus audio, sometimes subtitles. The order differs per talk, so
+    // sort the files by their real type instead of trusting the first one.
     const QJsonArray recordings = root.value(QStringLiteral("recordings")).toArray();
     for (const QJsonValue& item : recordings) {
         if (!item.isObject()) {
@@ -71,17 +78,68 @@ bool MediaCCCService::parseVideo(const QByteArray& payload, Video& video) const
             continue;
         }
 
+        const QString mimeType = recording.value(QStringLiteral("mime_type")).toString().toLower();
+        const QString folder = recording.value(QStringLiteral("folder")).toString();
+        QString id = recording.value(QStringLiteral("id")).toVariant().toString();
+        if (id.isEmpty()) {
+            id = folder;
+        }
+        // "size" is given in megabytes.
+        const qint64 sizeBytes = static_cast<qint64>(recording.value(QStringLiteral("size")).toDouble() * 1024 * 1024);
+
+        if (mimeType.startsWith(QStringLiteral("audio/"))) {
+            AudioStream stream;
+            stream.id = id;
+            stream.title = video.title;
+            stream.mimeType = mimeType;
+            stream.codec = folder;
+            stream.extension = mimeType == QStringLiteral("audio/mpeg") ? QStringLiteral("mp3") : mimeType.section(QLatin1Char('/'), 1);
+            stream.url = foopipe::parse::normalizeUrl(fileUrl);
+            stream.sizeBytes = sizeBytes;
+            stream.sizeIsApproximate = true;
+            stream.durationSeconds = video.durationSeconds;
+            video.audioStreams.append(stream);
+            continue;
+        }
+        if (!mimeType.isEmpty() && !mimeType.startsWith(QStringLiteral("video/"))) {
+            continue; // subtitles and other extras
+        }
+
         VideoStream stream;
-        stream.id = recording.value(QStringLiteral("id")).toString();
+        stream.id = id;
         stream.title = video.title;
-        stream.mimeType = QStringLiteral("video/mp4");
+        stream.mimeType = mimeType.isEmpty() ? QStringLiteral("video/mp4") : mimeType;
+        stream.extension = stream.mimeType.section(QLatin1Char('/'), 1);
+        if (stream.extension == QStringLiteral("mp4")) {
+            stream.videoCodec = QStringLiteral("H.264");
+        }
         stream.url = foopipe::parse::normalizeUrl(fileUrl);
         stream.width = recording.value(QStringLiteral("width")).toInt();
         stream.height = recording.value(QStringLiteral("height")).toInt();
+        stream.sizeBytes = sizeBytes;
+        stream.sizeIsApproximate = sizeBytes > 0;
+        stream.hasAudio = true; // media.ccc video files always contain the talk's sound
         video.videoStreams.append(stream);
     }
 
-    return !video.videoStreams.isEmpty();
+    // MP4 (H.264) first: phones decode it in hardware, WebM only in software.
+    // Within a format, the highest resolution first.
+    std::stable_sort(video.videoStreams.begin(), video.videoStreams.end(),
+        [](const VideoStream& a, const VideoStream& b) {
+            const bool aMp4 = a.extension == QStringLiteral("mp4");
+            const bool bMp4 = b.extension == QStringLiteral("mp4");
+            if (aMp4 != bMp4) {
+                return aMp4;
+            }
+            return a.height > b.height;
+        });
+    // MP3 before Opus: it plays everywhere.
+    std::stable_sort(video.audioStreams.begin(), video.audioStreams.end(),
+        [](const AudioStream& a, const AudioStream& b) {
+            return a.extension == QStringLiteral("mp3") && b.extension != QStringLiteral("mp3");
+        });
+
+    return !video.videoStreams.isEmpty() || !video.audioStreams.isEmpty();
 }
 
 bool MediaCCCService::parseSearch(const QByteArray& payload, QList<SearchResult>& results) const
