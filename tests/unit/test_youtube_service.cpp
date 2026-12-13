@@ -13,6 +13,7 @@ private slots:
     void rejectsEmptyPlaylistWrapper();
     void parsesFixtureVideo();
     void parsesMuxedFormatMetadata();
+    void unknownAudioCodecCountsAsSound();
     void extractsArbitraryMediaUrl();
 };
 
@@ -75,6 +76,25 @@ void YouTubeServiceTest::parsesMuxedFormatMetadata()
     QCOMPARE(video.videoStreams.first().audioCodec, QStringLiteral("mp4a.40.2"));
     QCOMPARE(video.videoStreams.first().videoCodec, QStringLiteral("avc1.42001E"));
     QCOMPARE(video.videoStreams.first().sizeBytes, qint64(123456));
+}
+
+void YouTubeServiceTest::unknownAudioCodecCountsAsSound()
+{
+    // Shape of yt-dlp's output for a media.ccc talk: the video files have
+    // "acodec": null although they contain the talk's sound.
+    YouTubeService service;
+    Video video;
+    const QByteArray payload = R"({"id":"talk","title":"Talk","formats":[
+        {"format_id":"eng-mp3","ext":"mp3","url":"https://cdn.example/talk.mp3","vcodec":"none","acodec":"mp3"},
+        {"format_id":"eng-h264-sd","ext":"mp4","url":"https://cdn.example/talk_sd.mp4","vcodec":"h264","acodec":null,"height":576},
+        {"format_id":"eng-h264-hd","ext":"mp4","url":"https://cdn.example/talk_hd.mp4","vcodec":"h264","height":1080}]})";
+
+    QVERIFY(service.parseVideo(payload, video));
+    QCOMPARE(video.audioStreams.size(), 1);
+    QCOMPARE(video.videoStreams.size(), 2);
+    for (const VideoStream& stream : video.videoStreams) {
+        QVERIFY(stream.hasAudio);
+    }
 }
 
 void YouTubeServiceTest::extractsArbitraryMediaUrl()
