@@ -1,15 +1,15 @@
 {
-  "name": "upipe.abraham",
+  "name": "foopipe.half-refactored",
   "description": "Native Qt multi-service media streaming application for Ubuntu Touch and Linux desktop.",
   "architecture": "@CLICK_ARCH@",
   "framework": "ubuntu-sdk-20.04",
-  "maintainer": "Abraham <abraham-ny@users.noreply.github.com>",
-  "title": "UPipe",
+  "maintainer": "half-refactored <368260538+half-refactored@users.noreply.github.com>",
+  "title": "FooPipe",
   "version": "0.1.24",
   "hooks": {
-    "upipe": {
-      "apparmor": "upipe.apparmor",
-      "desktop": "upipe.desktop"
+    "foopipe": {
+      "apparmor": "foopipe.apparmor",
+      "desktop": "foopipe.desktop"
     }
   }
 }

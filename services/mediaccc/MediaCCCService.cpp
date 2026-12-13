@@ -75,7 +75,7 @@ bool MediaCCCService::parseVideo(const QByteArray& payload, Video& video) const
         stream.id = recording.value(QStringLiteral("id")).toString();
         stream.title = video.title;
         stream.mimeType = QStringLiteral("video/mp4");
-        stream.url = upipe::parse::normalizeUrl(fileUrl);
+        stream.url = foopipe::parse::normalizeUrl(fileUrl);
         stream.width = recording.value(QStringLiteral("width")).toInt();
         stream.height = recording.value(QStringLiteral("height")).toInt();
         video.videoStreams.append(stream);

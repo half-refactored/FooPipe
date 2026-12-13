@@ -1,11 +1,11 @@
-# UPipe
+# FooPipe
 
-UPipe is a privacy-focused, native multi-service media streaming application for Ubuntu Touch and Linux desktop.
+FooPipe is a privacy-focused, native multi-service media streaming application for Ubuntu Touch phones and tablets and the Linux desktop. It continues [UPipe](https://github.com/abraham-ny/UPipe) by Abraham.
 
 ## Documentation
 
 - **[User guide](USER_GUIDE.md)**: how to find, watch, download and collect
-  videos and music with UPipe.
+  videos and music with FooPipe.
 - **[Developer guide](DEVELOPER_GUIDE.md)**: technologies, architecture,
   storage, Ubuntu Touch challenges and step-by-step build, test and release
   instructions (starts with a TL;DR).
@@ -22,7 +22,7 @@ UPipe is a privacy-focused, native multi-service media streaming application for
 
 ## Current status
 
-UPipe 0.1.24 runs on Ubuntu Touch 24.04 (tested on a Pixel 3a XL).
+FooPipe 0.1.24 runs on Ubuntu Touch 24.04 (tested on a Pixel 3a XL).
 
 - **Find:** search YouTube, SoundCloud, PeerTube, Bandcamp and media.ccc.de,
   with "More results" at the end of the list.
@@ -50,8 +50,8 @@ Taken on a Pixel 3a XL with Ubuntu Touch 24.04.
 ## Install
 
 Download the click for your phone from the
-[latest release](https://github.com/half-refactored/UPipe/releases/latest)
-(`UPipe-arm64.click` for most phones, such as the Pixel 3a XL) and install it
+[latest release](https://github.com/half-refactored/FooPipe/releases/latest)
+(`FooPipe-arm64.click` for most phones, such as the Pixel 3a XL) and install it
 with the OpenStore app or `click install`. Building it yourself is described
 in [UBUNTU_TOUCH.md](UBUNTU_TOUCH.md).
 
@@ -60,7 +60,7 @@ in [UBUNTU_TOUCH.md](UBUNTU_TOUCH.md).
 ```bash
 cmake -S . -B build
 cmake --build build
-./build/UPipe
+./build/FooPipe
 ```
 
 ## Roadmap
@@ -74,5 +74,12 @@ cmake --build build
 
 ## Developer
 
-Abraham (abraham-ny)
-Website: https://abrahamonline.netlify.app
+FooPipe is developed by half-refactored, with tablet support and OpenStore
+publishing as the next goals.
+
+## Credits
+
+FooPipe is an independent continuation of
+[UPipe](https://github.com/abraham-ny/UPipe) by Abraham (abraham-ny,
+https://abrahamonline.netlify.app), released under the MIT License. The
+original copyright notice is kept in [LICENSE](LICENSE).

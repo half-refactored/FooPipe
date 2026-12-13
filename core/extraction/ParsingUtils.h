@@ -3,7 +3,7 @@
 #include <QJsonObject>
 #include <QString>
 
-namespace upipe::parse
+namespace foopipe::parse
 {
 int toInt(const QString& value, int fallback = 0);
 QString normalizeUrl(const QString& url);

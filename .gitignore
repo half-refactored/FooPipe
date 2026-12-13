@@ -16,7 +16,7 @@ Makefile
 *.dylib
 *.dll
 *.exe
-UPipe
+FooPipe
 
 # Clickable/package outputs
 /build/install/

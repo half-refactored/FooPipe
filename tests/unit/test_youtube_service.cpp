@@ -18,7 +18,7 @@ private slots:
 
 void YouTubeServiceTest::parsesFixtureSearch()
 {
-    QFile fixture(QStringLiteral(UPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/youtube_search_fixture.json"));
+    QFile fixture(QStringLiteral(FooPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/youtube_search_fixture.json"));
     QVERIFY(fixture.open(QIODevice::ReadOnly));
 
     YouTubeService service;
@@ -41,7 +41,7 @@ void YouTubeServiceTest::rejectsEmptyPlaylistWrapper()
 
 void YouTubeServiceTest::parsesFixtureVideo()
 {
-    QFile fixture(QStringLiteral(UPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/youtube_video_fixture.json"));
+    QFile fixture(QStringLiteral(FooPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/youtube_video_fixture.json"));
     QVERIFY(fixture.open(QIODevice::ReadOnly));
 
     YouTubeService service;
@@ -85,16 +85,16 @@ void YouTubeServiceTest::extractsArbitraryMediaUrl()
     const QString extractorPath = tempDir.filePath(QStringLiteral("yt-dlp"));
     QFile extractor(extractorPath);
     QVERIFY(extractor.open(QIODevice::WriteOnly | QIODevice::Text));
-    extractor.write("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$UPIPE_TEST_URL_CAPTURE\"\nprintf '%s\\n' '{\"id\":\"provider-video\",\"title\":\"Provider video\",\"formats\":[{\"format_id\":\"audio\",\"ext\":\"m4a\",\"url\":\"https://media.example/audio.m4a\",\"acodec\":\"aac\",\"vcodec\":\"none\"}]}'\n");
+    extractor.write("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$FOOPIPE_TEST_URL_CAPTURE\"\nprintf '%s\\n' '{\"id\":\"provider-video\",\"title\":\"Provider video\",\"formats\":[{\"format_id\":\"audio\",\"ext\":\"m4a\",\"url\":\"https://media.example/audio.m4a\",\"acodec\":\"aac\",\"vcodec\":\"none\"}]}'\n");
     extractor.close();
     QVERIFY(extractor.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner
         | QFileDevice::ReadGroup | QFileDevice::ExeGroup | QFileDevice::ReadOther | QFileDevice::ExeOther));
 
     const QByteArray originalPath = qgetenv("PATH");
-    const QByteArray originalCapture = qgetenv("UPIPE_TEST_URL_CAPTURE");
+    const QByteArray originalCapture = qgetenv("FOOPIPE_TEST_URL_CAPTURE");
     const QString capturePath = tempDir.filePath(QStringLiteral("arguments.txt"));
     qputenv("PATH", tempDir.path().toLocal8Bit() + ":" + originalPath);
-    qputenv("UPIPE_TEST_URL_CAPTURE", capturePath.toLocal8Bit());
+    qputenv("FOOPIPE_TEST_URL_CAPTURE", capturePath.toLocal8Bit());
 
     const QString mediaUrl = QStringLiteral("https://peertube.example/videos/watch/provider-video");
     YouTubeService service;
@@ -104,9 +104,9 @@ void YouTubeServiceTest::extractsArbitraryMediaUrl()
 
     qputenv("PATH", originalPath);
     if (originalCapture.isNull()) {
-        qunsetenv("UPIPE_TEST_URL_CAPTURE");
+        qunsetenv("FOOPIPE_TEST_URL_CAPTURE");
     } else {
-        qputenv("UPIPE_TEST_URL_CAPTURE", originalCapture);
+        qputenv("FOOPIPE_TEST_URL_CAPTURE", originalCapture);
     }
 
     QVERIFY2(extracted, qPrintable(errorMessage));

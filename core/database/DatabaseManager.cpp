@@ -11,7 +11,7 @@
 #include <QUuid>
 
 DatabaseManager::DatabaseManager()
-    : m_connectionName(QStringLiteral("upipe_db_%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces)))
+    : m_connectionName(QStringLiteral("foopipe_db_%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces)))
 {
 }
 
@@ -35,7 +35,7 @@ bool DatabaseManager::open(const QString& databasePath)
 {
     QString path = databasePath;
     if (path.isEmpty()) {
-        path = QStringLiteral("./upipe.db");
+        path = QStringLiteral("./foopipe.db");
     }
 
     const QString absolutePath = QFileInfo(path).absoluteFilePath();

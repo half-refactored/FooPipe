@@ -1,9 +1,0 @@
-[Desktop Entry]
-Name=UPipe 0.1.24
-Exec=UPipe
-Icon=assets/upipe
-Terminal=false
-Type=Application
-X-Lomiri-Touch=true
-X-Lomiri-Application-ID=upipe.abraham_upipe
-X-Lomiri-Splash-Color=#0f172a

@@ -106,8 +106,8 @@ bool BandcampService::parseAlbum(const QByteArray& payload, Video& video) const
         stream.id = track.value(QStringLiteral("title")).toString();
         stream.title = track.value(QStringLiteral("title")).toString();
         stream.mimeType = QStringLiteral("audio/mpeg");
-        stream.url = upipe::parse::normalizeUrl(streamUrl);
-        stream.durationSeconds = upipe::parse::toInt(track.value(QStringLiteral("duration")).toString());
+        stream.url = foopipe::parse::normalizeUrl(streamUrl);
+        stream.durationSeconds = foopipe::parse::toInt(track.value(QStringLiteral("duration")).toString());
         video.audioStreams.append(stream);
     }
 

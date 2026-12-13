@@ -2,7 +2,7 @@
 
 #include <QJsonArray>
 
-int upipe::parse::toInt(const QString& value, int fallback)
+int foopipe::parse::toInt(const QString& value, int fallback)
 {
     if (value.isEmpty()) {
         return fallback;
@@ -13,7 +13,7 @@ int upipe::parse::toInt(const QString& value, int fallback)
     return ok ? parsed : fallback;
 }
 
-QString upipe::parse::normalizeUrl(const QString& url)
+QString foopipe::parse::normalizeUrl(const QString& url)
 {
     if (url.trimmed().isEmpty()) {
         return QString();
@@ -22,12 +22,12 @@ QString upipe::parse::normalizeUrl(const QString& url)
     return url.trimmed();
 }
 
-QString upipe::parse::trimmedText(const QString& value)
+QString foopipe::parse::trimmedText(const QString& value)
 {
     return value.trimmed();
 }
 
-QString upipe::parse::ytDlpThumbnail(const QJsonObject& entry)
+QString foopipe::parse::ytDlpThumbnail(const QJsonObject& entry)
 {
     const QString single = entry.value(QStringLiteral("thumbnail")).toString();
     if (!single.isEmpty()) {

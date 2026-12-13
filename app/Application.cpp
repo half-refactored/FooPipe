@@ -57,14 +57,14 @@ QUrl serviceSearchUrl(const QString& serviceId, const QString& query, QUrl reque
 }
 }
 
-UPipeApplication::~UPipeApplication()
+FooPipeApplication::~FooPipeApplication()
 {
     m_database.close();
 }
 
-UPipeApplication::UPipeApplication(QObject* parent)
+FooPipeApplication::FooPipeApplication(QObject* parent)
     : QObject(parent)
-    , m_appName(QStringLiteral("UPipe"))
+    , m_appName(QStringLiteral("FooPipe"))
     , m_version(QStringLiteral("0.1.24"))
     , m_status(QStringLiteral("Ready"))
 {
@@ -74,7 +74,7 @@ UPipeApplication::UPipeApplication(QObject* parent)
     });
 
     const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    const QString databasePath = appData.isEmpty() ? QStringLiteral("./upipe.db") : appData + QStringLiteral("/upipe.db");
+    const QString databasePath = appData.isEmpty() ? QStringLiteral("./foopipe.db") : appData + QStringLiteral("/foopipe.db");
     openDatabase(databasePath);
     if (getSetting(QStringLiteral("theme")).isNull()) {
         setSetting(QStringLiteral("theme"), QStringLiteral("light"));
@@ -82,37 +82,37 @@ UPipeApplication::UPipeApplication(QObject* parent)
     refreshRecentSearches();
 }
 
-QString UPipeApplication::appName() const
+QString FooPipeApplication::appName() const
 {
     return m_appName;
 }
 
-QString UPipeApplication::version() const
+QString FooPipeApplication::version() const
 {
     return m_version;
 }
 
-QString UPipeApplication::status() const
+QString FooPipeApplication::status() const
 {
     return m_status;
 }
 
-QString UPipeApplication::playbackSource() const
+QString FooPipeApplication::playbackSource() const
 {
     return m_playbackEngine.source();
 }
 
-int UPipeApplication::playbackState() const
+int FooPipeApplication::playbackState() const
 {
     return static_cast<int>(m_playbackEngine.state());
 }
 
-QStringList UPipeApplication::availableServices() const
+QStringList FooPipeApplication::availableServices() const
 {
     return m_serviceRegistry.serviceIds();
 }
 
-QVariantList UPipeApplication::serviceCatalog() const
+QVariantList FooPipeApplication::serviceCatalog() const
 {
     QVariantList catalog;
     const QStringList ids = m_serviceRegistry.serviceIds();
@@ -134,12 +134,12 @@ QVariantList UPipeApplication::serviceCatalog() const
     return catalog;
 }
 
-QStringList UPipeApplication::recentSearches() const
+QStringList FooPipeApplication::recentSearches() const
 {
     return m_recentSearches;
 }
 
-bool UPipeApplication::openDatabase(const QString& databasePath)
+bool FooPipeApplication::openDatabase(const QString& databasePath)
 {
     const bool opened = m_database.open(databasePath);
     if (opened) {
@@ -148,7 +148,7 @@ bool UPipeApplication::openDatabase(const QString& databasePath)
     return opened;
 }
 
-bool UPipeApplication::setSetting(const QString& key, const QVariant& value)
+bool FooPipeApplication::setSetting(const QString& key, const QVariant& value)
 {
     if (!m_database.isOpen()) {
         return false;
@@ -156,7 +156,7 @@ bool UPipeApplication::setSetting(const QString& key, const QVariant& value)
     return m_database.setSetting(key, value);
 }
 
-QVariant UPipeApplication::getSetting(const QString& key, const QVariant& defaultValue) const
+QVariant FooPipeApplication::getSetting(const QString& key, const QVariant& defaultValue) const
 {
     if (!m_database.isOpen()) {
         return defaultValue;
@@ -164,7 +164,7 @@ QVariant UPipeApplication::getSetting(const QString& key, const QVariant& defaul
     return m_database.getSetting(key, defaultValue);
 }
 
-bool UPipeApplication::saveSearch(const QString& query, const QString& serviceId)
+bool FooPipeApplication::saveSearch(const QString& query, const QString& serviceId)
 {
     if (query.trimmed().isEmpty()) {
         return false;
@@ -180,13 +180,13 @@ bool UPipeApplication::saveSearch(const QString& query, const QString& serviceId
     return saved;
 }
 
-bool UPipeApplication::supportsSearch(const QString& serviceId) const
+bool FooPipeApplication::supportsSearch(const QString& serviceId) const
 {
     ServiceInterface* service = m_serviceRegistry.service(serviceId);
     return service != nullptr && service->supportsSearch();
 }
 
-QVariantList UPipeApplication::search(const QString& serviceId, const QString& query, const QUrl& endpointOverride)
+QVariantList FooPipeApplication::search(const QString& serviceId, const QString& query, const QUrl& endpointOverride)
 {
     if (query.trimmed().isEmpty() || !supportsSearch(serviceId)) {
         return {};
@@ -271,7 +271,7 @@ QVariantList UPipeApplication::search(const QString& serviceId, const QString& q
     return results;
 }
 
-QVariantMap UPipeApplication::extractVideo(const QString& serviceId, const QString& mediaId, const QUrl& endpointOverride)
+QVariantMap FooPipeApplication::extractVideo(const QString& serviceId, const QString& mediaId, const QUrl& endpointOverride)
 {
     QVariantMap result;
     if (mediaId.isEmpty()) {
@@ -401,7 +401,7 @@ QVariantMap UPipeApplication::extractVideo(const QString& serviceId, const QStri
     return result;
 }
 
-bool UPipeApplication::playMedia(const QString& serviceId, const QString& mediaId, const QUrl& endpointOverride)
+bool FooPipeApplication::playMedia(const QString& serviceId, const QString& mediaId, const QUrl& endpointOverride)
 {
     const QVariantMap video = extractVideo(serviceId, mediaId, endpointOverride);
     const QVariantList streams = video.value(QStringLiteral("audioStreams")).toList();
@@ -422,7 +422,7 @@ bool UPipeApplication::playMedia(const QString& serviceId, const QString& mediaI
     return true;
 }
 
-bool UPipeApplication::downloadMedia(const QString& serviceId, const QString& mediaId, const QString& fileName, const QUrl& endpointOverride)
+bool FooPipeApplication::downloadMedia(const QString& serviceId, const QString& mediaId, const QString& fileName, const QUrl& endpointOverride)
 {
     const QVariantMap video = extractVideo(serviceId, mediaId, endpointOverride);
     const QVariantList streams = video.value(QStringLiteral("audioStreams")).toList();
@@ -441,13 +441,13 @@ bool UPipeApplication::downloadMedia(const QString& serviceId, const QString& me
     return true;
 }
 
-void UPipeApplication::pausePlayback()
+void FooPipeApplication::pausePlayback()
 {
     m_playbackEngine.pause();
     emit playbackStateChanged();
 }
 
-QVariantList UPipeApplication::downloadedFiles() const
+QVariantList FooPipeApplication::downloadedFiles() const
 {
     QVariantList files;
     const QDir folder(DownloadManager::defaultDirectory());
@@ -476,7 +476,7 @@ QVariantList UPipeApplication::downloadedFiles() const
     return files;
 }
 
-bool UPipeApplication::playLocalFile(const QString& path)
+bool FooPipeApplication::playLocalFile(const QString& path)
 {
     if (!QFileInfo::exists(path)) {
         m_status = QStringLiteral("File not found");
@@ -494,7 +494,7 @@ bool UPipeApplication::playLocalFile(const QString& path)
     return true;
 }
 
-bool UPipeApplication::deleteDownloadedFile(const QString& path)
+bool FooPipeApplication::deleteDownloadedFile(const QString& path)
 {
     const QString folder = QDir(DownloadManager::defaultDirectory()).canonicalPath();
     const QFileInfo file(path);
@@ -504,7 +504,7 @@ bool UPipeApplication::deleteDownloadedFile(const QString& path)
     return QFile::remove(file.canonicalFilePath());
 }
 
-void UPipeApplication::cancelPendingPlayback()
+void FooPipeApplication::cancelPendingPlayback()
 {
     ++m_playRequestId;
     if (m_workInProgress) {
@@ -515,39 +515,39 @@ void UPipeApplication::cancelPendingPlayback()
     }
 }
 
-void UPipeApplication::stopPlayback()
+void FooPipeApplication::stopPlayback()
 {
     m_playbackEngine.stop();
     emit playbackSourceChanged();
     emit playbackStateChanged();
 }
 
-bool UPipeApplication::workInProgress() const
+bool FooPipeApplication::workInProgress() const
 {
     return m_workInProgress.load();
 }
 
-QVariantMap UPipeApplication::extractedVideo() const
+QVariantMap FooPipeApplication::extractedVideo() const
 {
     return m_extractedVideo;
 }
 
-QVariantList UPipeApplication::feedResults() const
+QVariantList FooPipeApplication::feedResults() const
 {
     return m_feedResults;
 }
 
-QVariantList UPipeApplication::subscriptions() const
+QVariantList FooPipeApplication::subscriptions() const
 {
     return m_database.subscriptions();
 }
 
-QVariantList UPipeApplication::playlists() const
+QVariantList FooPipeApplication::playlists() const
 {
     return m_database.playlists();
 }
 
-bool UPipeApplication::addSubscription(const QString& serviceId, const QString& channelId, const QString& name)
+bool FooPipeApplication::addSubscription(const QString& serviceId, const QString& channelId, const QString& name)
 {
     const bool saved = m_database.addSubscription(serviceId, channelId, name);
     if (saved) {
@@ -556,7 +556,7 @@ bool UPipeApplication::addSubscription(const QString& serviceId, const QString& 
     return saved;
 }
 
-bool UPipeApplication::removeSubscription(const QString& serviceId, const QString& channelId)
+bool FooPipeApplication::removeSubscription(const QString& serviceId, const QString& channelId)
 {
     const bool removed = m_database.removeSubscription(serviceId, channelId);
     if (removed) {
@@ -565,17 +565,17 @@ bool UPipeApplication::removeSubscription(const QString& serviceId, const QStrin
     return removed;
 }
 
-QVariantList UPipeApplication::watchHistory() const
+QVariantList FooPipeApplication::watchHistory() const
 {
     return m_database.watchHistory();
 }
 
-int UPipeApplication::playbackPosition() const
+int FooPipeApplication::playbackPosition() const
 {
     return m_playbackPosition;
 }
 
-bool UPipeApplication::removeWatchHistoryItem(const QString& serviceId, const QString& mediaId)
+bool FooPipeApplication::removeWatchHistoryItem(const QString& serviceId, const QString& mediaId)
 {
     const bool removed = m_database.removeWatchHistory(serviceId, mediaId);
     if (removed) {
@@ -584,28 +584,28 @@ bool UPipeApplication::removeWatchHistoryItem(const QString& serviceId, const QS
     return removed;
 }
 
-bool UPipeApplication::clearWatchHistory()
+bool FooPipeApplication::clearWatchHistory()
 {
     const bool cleared = m_database.clearWatchHistory();
     emit watchHistoryChanged();
     return cleared;
 }
 
-bool UPipeApplication::removeRecentSearch(const QString& query)
+bool FooPipeApplication::removeRecentSearch(const QString& query)
 {
     const bool removed = m_database.removeSearchHistory(query);
     refreshRecentSearches();
     return removed;
 }
 
-bool UPipeApplication::clearSearchHistory()
+bool FooPipeApplication::clearSearchHistory()
 {
     const bool cleared = m_database.clearSearchHistory();
     refreshRecentSearches();
     return cleared;
 }
 
-bool UPipeApplication::saveWatchPosition(const QString& serviceId, const QString& mediaId, const QString& title, int positionSeconds)
+bool FooPipeApplication::saveWatchPosition(const QString& serviceId, const QString& mediaId, const QString& title, int positionSeconds)
 {
     m_playbackPosition = positionSeconds;
     emit playbackPositionChanged();
@@ -619,7 +619,7 @@ bool UPipeApplication::saveWatchPosition(const QString& serviceId, const QString
     return saved;
 }
 
-bool UPipeApplication::deletePlaylist(int playlistId)
+bool FooPipeApplication::deletePlaylist(int playlistId)
 {
     const bool deleted = m_database.deletePlaylist(playlistId);
     if (deleted) {
@@ -629,7 +629,7 @@ bool UPipeApplication::deletePlaylist(int playlistId)
     return deleted;
 }
 
-QString UPipeApplication::addToPlaylist(int playlistId, const QVariantMap& media, const QString& newPlaylistName)
+QString FooPipeApplication::addToPlaylist(int playlistId, const QVariantMap& media, const QString& newPlaylistName)
 {
     int targetId = playlistId;
     if (targetId < 0) {
@@ -668,12 +668,12 @@ QString UPipeApplication::addToPlaylist(int playlistId, const QVariantMap& media
     return QStringLiteral("added");
 }
 
-QVariantList UPipeApplication::playlistItems(int playlistId) const
+QVariantList FooPipeApplication::playlistItems(int playlistId) const
 {
     return m_database.playlistItems(playlistId);
 }
 
-bool UPipeApplication::removePlaylistItem(int playlistId, int itemId)
+bool FooPipeApplication::removePlaylistItem(int playlistId, int itemId)
 {
     const bool removed = m_database.removePlaylistItem(itemId);
     if (removed) {
@@ -683,7 +683,7 @@ bool UPipeApplication::removePlaylistItem(int playlistId, int itemId)
     return removed;
 }
 
-bool UPipeApplication::movePlaylistItem(int playlistId, int itemId, int delta)
+bool FooPipeApplication::movePlaylistItem(int playlistId, int itemId, int delta)
 {
     const bool moved = m_database.movePlaylistItem(itemId, delta);
     if (moved) {
@@ -692,7 +692,7 @@ bool UPipeApplication::movePlaylistItem(int playlistId, int itemId, int delta)
     return moved;
 }
 
-bool UPipeApplication::createPlaylist(const QString& name)
+bool FooPipeApplication::createPlaylist(const QString& name)
 {
     const bool created = m_database.createPlaylist(name);
     if (created) {
@@ -701,7 +701,7 @@ bool UPipeApplication::createPlaylist(const QString& name)
     return created;
 }
 
-void UPipeApplication::searchAsync(const QString& serviceId, const QString& query, int page)
+void FooPipeApplication::searchAsync(const QString& serviceId, const QString& query, int page)
 {
     if (serviceId == QStringLiteral("youtube_music")) {
         m_feedResults.clear();
@@ -822,7 +822,7 @@ void UPipeApplication::searchAsync(const QString& serviceId, const QString& quer
     }).detach();
 }
 
-void UPipeApplication::extractVideoAsync(const QString& serviceId, const QString& mediaId, const QString& mediaUrl)
+void FooPipeApplication::extractVideoAsync(const QString& serviceId, const QString& mediaId, const QString& mediaUrl)
 {
     m_workInProgress = true;
     emit workInProgressChanged();
@@ -851,7 +851,7 @@ void UPipeApplication::extractVideoAsync(const QString& serviceId, const QString
     }).detach();
 }
 
-void UPipeApplication::playMediaAsync(const QString& serviceId, const QString& mediaId, const QString& mediaUrl)
+void FooPipeApplication::playMediaAsync(const QString& serviceId, const QString& mediaId, const QString& mediaUrl)
 {
     m_playbackEngine.stop();
     emit playbackStateChanged();
@@ -915,13 +915,13 @@ void UPipeApplication::playMediaAsync(const QString& serviceId, const QString& m
     }).detach();
 }
 
-void UPipeApplication::resumePlayback()
+void FooPipeApplication::resumePlayback()
 {
     m_playbackEngine.play();
     emit playbackStateChanged();
 }
 
-bool UPipeApplication::downloadUrl(const QString& url, const QString& fileName)
+bool FooPipeApplication::downloadUrl(const QString& url, const QString& fileName)
 {
     if (url.isEmpty() || fileName.isEmpty()) {
         return false;
@@ -931,17 +931,17 @@ bool UPipeApplication::downloadUrl(const QString& url, const QString& fileName)
     return true;
 }
 
-int UPipeApplication::pendingDownloadCount() const
+int FooPipeApplication::pendingDownloadCount() const
 {
     return m_downloadManager.taskCount();
 }
 
-QVariantList UPipeApplication::downloadTasks() const
+QVariantList FooPipeApplication::downloadTasks() const
 {
     return m_downloadManager.taskList();
 }
 
-bool UPipeApplication::cancelDownload(const QString& taskId)
+bool FooPipeApplication::cancelDownload(const QString& taskId)
 {
     const bool changed = m_downloadManager.cancelTask(taskId);
     if (changed) {
@@ -950,7 +950,7 @@ bool UPipeApplication::cancelDownload(const QString& taskId)
     return changed;
 }
 
-bool UPipeApplication::pauseDownload(const QString& taskId)
+bool FooPipeApplication::pauseDownload(const QString& taskId)
 {
     const bool changed = m_downloadManager.pauseTask(taskId);
     if (changed) {
@@ -959,7 +959,7 @@ bool UPipeApplication::pauseDownload(const QString& taskId)
     return changed;
 }
 
-bool UPipeApplication::resumeDownload(const QString& taskId)
+bool FooPipeApplication::resumeDownload(const QString& taskId)
 {
     const bool changed = m_downloadManager.resumeTask(taskId);
     if (changed) {
@@ -968,13 +968,13 @@ bool UPipeApplication::resumeDownload(const QString& taskId)
     return changed;
 }
 
-void UPipeApplication::clearCompletedDownloads()
+void FooPipeApplication::clearCompletedDownloads()
 {
     m_downloadManager.clearCompleted();
     emit pendingDownloadCountChanged();
 }
 
-void UPipeApplication::setStatus(const QString& status)
+void FooPipeApplication::setStatus(const QString& status)
 {
     if (m_status == status) {
         return;
@@ -984,7 +984,7 @@ void UPipeApplication::setStatus(const QString& status)
     emit statusChanged();
 }
 
-void UPipeApplication::initializeServices()
+void FooPipeApplication::initializeServices()
 {
     m_serviceRegistry.registerService(&m_soundCloudService);
     m_serviceRegistry.registerService(&m_peerTubeService);
@@ -995,7 +995,7 @@ void UPipeApplication::initializeServices()
     emit serviceCatalogChanged();
 }
 
-void UPipeApplication::refreshRecentSearches()
+void FooPipeApplication::refreshRecentSearches()
 {
     if (!m_database.isOpen()) {
         m_recentSearches.clear();

@@ -14,7 +14,7 @@ private slots:
 
 void BandcampServiceTest::parseAlbumFixture()
 {
-    const QString fixturePath = QStringLiteral(UPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/bandcamp_album_fixture.json");
+    const QString fixturePath = QStringLiteral(FooPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/bandcamp_album_fixture.json");
     QFile fixture(fixturePath);
     QVERIFY(fixture.exists());
     QVERIFY(fixture.open(QIODevice::ReadOnly));

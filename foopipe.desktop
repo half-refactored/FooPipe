@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=FooPipe 0.1.24
+Exec=FooPipe
+Icon=assets/foopipe
+Terminal=false
+Type=Application
+X-Lomiri-Touch=true
+X-Lomiri-Application-ID=foopipe.half-refactored_foopipe
+X-Lomiri-Splash-Color=#0f172a

@@ -1,6 +1,6 @@
 # Architecture
 
-UPipe follows a layered design:
+FooPipe follows a layered design:
 
 - UI: QML and Qt Quick interfaces
 - app controller: state and navigation management

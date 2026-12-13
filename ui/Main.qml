@@ -11,10 +11,10 @@ ApplicationWindow {
     minimumWidth: 320
     minimumHeight: 480
     visible: true
-    title: upipeApp.appName + " " + upipeApp.version
+    title: foopipeApp.appName + " " + foopipeApp.version
     color: pageBackground
 
-    property string themeMode: upipeApp.getSetting("theme", "light").toString()
+    property string themeMode: foopipeApp.getSetting("theme", "light").toString()
     property bool isTrueBlack: themeMode === "true_black"
     property bool isDarkTheme: themeMode === "dark" || isTrueBlack
     property color pageBackground: isTrueBlack ? "#000000" : (isDarkTheme ? "#111827" : "#f3f6f4")
@@ -48,10 +48,10 @@ ApplicationWindow {
         feedPage = 1
         feedHasMore = false
         loadingMore = false
-        upipeApp.searchAsync(selectedService, query, 1)
+        foopipeApp.searchAsync(selectedService, query, 1)
     }
 
-    // Shown at random while UPipe waits for a stream, a search or formats.
+    // Shown at random while FooPipe waits for a stream, a search or formats.
     readonly property var waitingMessages: [
         "Untangling the internet's tubes…",
         "Asking the servers nicely…",
@@ -109,17 +109,17 @@ ApplicationWindow {
         interval: 4500
         repeat: true
         triggeredOnStart: true
-        running: upipeApp.workInProgress || awaitingPlayback
+        running: foopipeApp.workInProgress || awaitingPlayback
         onTriggered: nextWaitingMessage()
     }
 
     // Autoplay: at the end of a media, play the next playlist item or, outside
     // a playlist, the next feed result. Switchable in the player and settings.
-    property bool autoplayEnabled: upipeApp.getSetting("autoplay", "true").toString() === "true"
+    property bool autoplayEnabled: foopipeApp.getSetting("autoplay", "true").toString() === "true"
 
     function setAutoplay(on) {
         autoplayEnabled = on
-        upipeApp.setSetting("autoplay", on ? "true" : "false")
+        foopipeApp.setSetting("autoplay", on ? "true" : "false")
     }
 
     // End-of-media detection. media-hub stops the player at the end (which
@@ -133,7 +133,7 @@ ApplicationWindow {
     property bool userStopped: false
 
     function handleMediaEnd() {
-        if (endHandled || userStopped || awaitingPlayback || upipeApp.workInProgress)
+        if (endHandled || userStopped || awaitingPlayback || foopipeApp.workInProgress)
             return
         const nearEnd = playedDuration > 0 && playedPosition >= playedDuration - 5000
         if (!nearEnd || Date.now() - sourceChangedAt < 3000)
@@ -142,7 +142,7 @@ ApplicationWindow {
         if (autoplayEnabled && upNext() !== null) {
             playNextAutomatically()
         } else {
-            upipeApp.stopPlayback()
+            foopipeApp.stopPlayback()
             if (queueActive && playQueueIndex + 1 >= playQueue.length) {
                 showToast("\u2713 Playlist finished: " + playQueueName)
                 clearQueue()
@@ -183,7 +183,7 @@ ApplicationWindow {
         if (loadingMore || feedQuery.length === 0)
             return
         loadingMore = true
-        upipeApp.searchAsync(selectedService, feedQuery, feedPage + 1)
+        foopipeApp.searchAsync(selectedService, feedQuery, feedPage + 1)
     }
 
     function selectResult(result) {
@@ -193,8 +193,8 @@ ApplicationWindow {
     function updateSearchSuggestions() {
         const needle = searchInput.text.trim().toLowerCase()
         const suggestions = []
-        for (let i = 0; i < upipeApp.recentSearches.length && suggestions.length < 6; ++i) {
-            const item = upipeApp.recentSearches[i]
+        for (let i = 0; i < foopipeApp.recentSearches.length && suggestions.length < 6; ++i) {
+            const item = foopipeApp.recentSearches[i]
             if (needle.length === 0 || item.toLowerCase().indexOf(needle) >= 0)
                 suggestions.push(item)
         }
@@ -219,7 +219,7 @@ ApplicationWindow {
         loadedMediaId = selectedResult.id
         loadedTitle = selectedResult.title || ""
         activeView = 6
-        upipeApp.playMediaAsync(mediaService(selectedResult), selectedResult.id, selectedResult.url)
+        foopipeApp.playMediaAsync(mediaService(selectedResult), selectedResult.id, selectedResult.url)
     }
 
     // Playlist playback: a copy of the playlist's items, played in order.
@@ -324,7 +324,7 @@ ApplicationWindow {
     function openPlaylist(playlistId, name) {
         openPlaylistId = playlistId
         openPlaylistName = name
-        openPlaylistItems = upipeApp.playlistItems(playlistId)
+        openPlaylistItems = foopipeApp.playlistItems(playlistId)
     }
 
     function downloadSelected() {
@@ -333,7 +333,7 @@ ApplicationWindow {
 
         downloadFileName.text = selectedResult.title.replace(/[\\/:*?"<>|]/g, "_")
         downloadDialog.open()
-        upipeApp.extractVideoAsync(mediaService(selectedResult), selectedResult.id, selectedResult.url)
+        foopipeApp.extractVideoAsync(mediaService(selectedResult), selectedResult.id, selectedResult.url)
     }
 
     function formatPlaybackTime(milliseconds) {
@@ -346,8 +346,8 @@ ApplicationWindow {
     }
 
     function playbackDetails() {
-        const videoStreams = upipeApp.extractedVideo.videoStreams || []
-        const audioStreams = upipeApp.extractedVideo.audioStreams || []
+        const videoStreams = foopipeApp.extractedVideo.videoStreams || []
+        const audioStreams = foopipeApp.extractedVideo.audioStreams || []
         const details = []
         if (videoStreams.length > 0) {
             const stream = videoStreams[0]
@@ -455,7 +455,7 @@ ApplicationWindow {
     property string loadedTitle: ""
     // Something is loaded in the player (playing, paused or loading).
     readonly property bool playerBusy: loadedMediaId.length > 0
-        && (mediaPlayer.playbackState !== MediaPlayer.StoppedState || upipeApp.workInProgress)
+        && (mediaPlayer.playbackState !== MediaPlayer.StoppedState || foopipeApp.workInProgress)
 
     function nowPlayingText() {
         const time = mediaPlayer.duration > 0
@@ -475,7 +475,7 @@ ApplicationWindow {
             return (playing ? "\u25b6 Playing " : "\u275a\u275a Paused ")
                 + formatPlaybackTime(lastPosition) + " / " + formatPlaybackTime(mediaPlayer.duration)
         }
-        if (selectedIsLoaded && upipeApp.workInProgress)
+        if (selectedIsLoaded && foopipeApp.workInProgress)
             return "Loading\u2026"
         const seconds = selectedResult.durationSeconds || 0
         return seconds > 0 ? "Duration " + formatPlaybackTime(seconds * 1000) : ""
@@ -489,7 +489,7 @@ ApplicationWindow {
         const fileName = downloadFileByMedia[selectedResult.id]
         if (!fileName)
             return null
-        const tasks = upipeApp.downloadTasks
+        const tasks = foopipeApp.downloadTasks
         for (let i = tasks.length - 1; i >= 0; --i) {
             if (tasks[i].title === fileName)
                 return tasks[i]
@@ -510,7 +510,7 @@ ApplicationWindow {
     }
 
     // Download tasks that are not finished yet.
-    readonly property var runningDownloads: upipeApp.downloadTasks.filter(function(task) {
+    readonly property var runningDownloads: foopipeApp.downloadTasks.filter(function(task) {
         return task.state !== "finished"
     })
     property var savedFiles: []
@@ -520,7 +520,7 @@ ApplicationWindow {
     property var announcedDownloads: ({})
 
     function checkFinishedDownloads() {
-        const tasks = upipeApp.downloadTasks
+        const tasks = foopipeApp.downloadTasks
         for (let i = 0; i < tasks.length; ++i) {
             const task = tasks[i]
             if ((task.state === "finished" || task.state === "failed") && !announcedDownloads[task.id + task.state]) {
@@ -540,7 +540,7 @@ ApplicationWindow {
     }
 
     function refreshSavedFiles() {
-        savedFiles = upipeApp.downloadedFiles()
+        savedFiles = foopipeApp.downloadedFiles()
     }
 
     function playSavedFile(file) {
@@ -553,7 +553,7 @@ ApplicationWindow {
         loadedTitle = title
         awaitingPlayback = true
         activeView = 6
-        upipeApp.playLocalFile(file.path)
+        foopipeApp.playLocalFile(file.path)
     }
 
     // Download progress changes many times a second; list the folder at most
@@ -564,9 +564,9 @@ ApplicationWindow {
         onTriggered: refreshSavedFiles()
     }
     Connections {
-        target: upipeApp
+        target: foopipeApp
         function onPlaylistItemsChanged(playlistId) {
-            const items = upipeApp.playlistItems(playlistId)
+            const items = foopipeApp.playlistItems(playlistId)
             if (playlistId === openPlaylistId)
                 openPlaylistItems = items
             syncQueue(playlistId, items)
@@ -574,7 +574,7 @@ ApplicationWindow {
         function onPlaylistsChanged() {
             if (openPlaylistId < 0)
                 return
-            const lists = upipeApp.playlists
+            const lists = foopipeApp.playlists
             for (let i = 0; i < lists.length; ++i)
                 if (lists[i].id === openPlaylistId)
                     return
@@ -633,7 +633,7 @@ ApplicationWindow {
 
     function refreshDownloadFormats() {
         const formats = []
-        const video = upipeApp.extractedVideo
+        const video = foopipeApp.extractedVideo
         const audioStreams = video.audioStreams || []
         const videoStreams = video.videoStreams || []
 
@@ -763,12 +763,12 @@ ApplicationWindow {
 
     function setTheme(mode) {
         themeMode = mode
-        upipeApp.setSetting("theme", mode)
-        upipeApp.status = mode === "true_black" ? "True black theme" : mode + " theme"
+        foopipeApp.setSetting("theme", mode)
+        foopipeApp.status = mode === "true_black" ? "True black theme" : mode + " theme"
     }
 
     function setPreference(key, value) {
-        upipeApp.setSetting(key, value)
+        foopipeApp.setSetting(key, value)
     }
 
     function defaultFeedQuery(serviceId) {
@@ -782,17 +782,17 @@ ApplicationWindow {
 
     function setService(serviceId) {
         selectedService = serviceId
-        upipeApp.setSetting("activeService", serviceId)
+        foopipeApp.setSetting("activeService", serviceId)
         searchResults = []
         selectedResult = null
-        upipeApp.status = serviceId + " selected"
+        foopipeApp.status = serviceId + " selected"
         searchInput.text = defaultFeedQuery(serviceId)
         runSearch()
     }
 
     Component.onCompleted: {
-        themeMode = upipeApp.getSetting("theme", "light").toString()
-        selectedService = upipeApp.getSetting("activeService", "youtube").toString()
+        themeMode = foopipeApp.getSetting("theme", "light").toString()
+        selectedService = foopipeApp.getSetting("activeService", "youtube").toString()
         searchInput.text = defaultFeedQuery(selectedService)
         runSearch()
     }
@@ -968,7 +968,7 @@ ApplicationWindow {
                 }
 
                 Repeater {
-                    model: upipeApp.serviceCatalog
+                    model: foopipeApp.serviceCatalog
                     delegate: MenuItem {
                         text: modelData.name
                         enabled: modelData.supportsSearch
@@ -1003,7 +1003,7 @@ ApplicationWindow {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.margins: 8
-                        visible: upipeApp.workInProgress
+                        visible: foopipeApp.workInProgress
                         indeterminate: true
                         z: 10
                     }
@@ -1017,12 +1017,12 @@ ApplicationWindow {
                         bottomMargin: selectedResult !== null ? selectionCard.height + 20 : 12
                         spacing: 8
                         clip: true
-                        model: upipeApp.feedResults
+                        model: foopipeApp.feedResults
 
                         footer: Item {
                             width: ListView.view ? ListView.view.width : 0
-                            height: upipeApp.feedResults.length > 0 ? 72 : 0
-                            visible: upipeApp.feedResults.length > 0
+                            height: foopipeApp.feedResults.length > 0 ? 72 : 0
+                            visible: foopipeApp.feedResults.length > 0
                             AccentButton {
                                 anchors.centerIn: parent
                                 width: Math.min(parent.width, 360)
@@ -1155,7 +1155,7 @@ ApplicationWindow {
                         Label {
                             anchors.centerIn: parent
                             visible: searchResults.length === 0
-                            text: upipeApp.workInProgress ? "Loading " + selectedService + " feed\u2026\n\n" + waitingMessage : (selectedService === "youtube_music" ? "YouTube Music is not live-supported yet" : upipeApp.status)
+                            text: foopipeApp.workInProgress ? "Loading " + selectedService + " feed\u2026\n\n" + waitingMessage : (selectedService === "youtube_music" ? "YouTube Music is not live-supported yet" : foopipeApp.status)
                             color: secondaryText
                             wrapMode: Text.Wrap
                             width: parent.width - 32
@@ -1388,14 +1388,14 @@ ApplicationWindow {
                                             text: task.state === "downloading" ? "Pause"
                                                 : (task.state === "failed" ? "Retry" : "Resume")
                                             onClicked: task.state === "downloading"
-                                                ? upipeApp.pauseDownload(task.id)
-                                                : upipeApp.resumeDownload(task.id)
+                                                ? foopipeApp.pauseDownload(task.id)
+                                                : foopipeApp.resumeDownload(task.id)
                                         }
                                         Button {
                                             text: "Cancel"
                                             onClicked: {
                                                 const title = task.title
-                                                if (upipeApp.cancelDownload(task.id))
+                                                if (foopipeApp.cancelDownload(task.id))
                                                     showToast("\u2715 Download cancelled: " + title)
                                             }
                                         }
@@ -1486,7 +1486,7 @@ ApplicationWindow {
                         Text { text: "Subscriptions"; color: primaryText; font.bold: true; font.pixelSize: 18 }
                         Label {
                             Layout.fillWidth: true
-                            visible: upipeApp.subscriptions.length === 0
+                            visible: foopipeApp.subscriptions.length === 0
                             text: "No subscriptions yet. Subscribe from a channel or video detail view."
                             color: secondaryText
                             wrapMode: Text.Wrap
@@ -1495,14 +1495,14 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
-                            model: upipeApp.subscriptions
+                            model: foopipeApp.subscriptions
                             delegate: ItemDelegate {
                                 width: ListView.view.width
                                 contentItem: ColumnLayout {
                                     Text { text: modelData.name; color: primaryText; font.bold: true; elide: Text.ElideRight }
                                     Text { text: modelData.serviceId; color: secondaryText; elide: Text.ElideRight }
                                 }
-                                onClicked: upipeApp.status = modelData.name
+                                onClicked: foopipeApp.status = modelData.name
                             }
                         }
                     }
@@ -1533,7 +1533,7 @@ ApplicationWindow {
                                 text: "Create"
                                 enabled: playlistNameInput.text.trim().length > 0
                                 onClicked: {
-                                    upipeApp.createPlaylist(playlistNameInput.text)
+                                    foopipeApp.createPlaylist(playlistNameInput.text)
                                     playlistNameInput.text = ""
                                 }
                             }
@@ -1545,7 +1545,7 @@ ApplicationWindow {
                             visible: openPlaylistId < 0
                             clip: true
                             spacing: 6
-                            model: upipeApp.playlists
+                            model: foopipeApp.playlists
                             delegate: ItemDelegate {
                                 width: ListView.view.width
                                 height: 64
@@ -1689,20 +1689,20 @@ ApplicationWindow {
                                             implicitWidth: 44
                                             text: "\u25b2"
                                             enabled: index > 0
-                                            onClicked: upipeApp.movePlaylistItem(openPlaylistId, item.itemId, -1)
+                                            onClicked: foopipeApp.movePlaylistItem(openPlaylistId, item.itemId, -1)
                                         }
                                         Button {
                                             implicitWidth: 44
                                             text: "\u25bc"
                                             enabled: index < openPlaylistItems.length - 1
-                                            onClicked: upipeApp.movePlaylistItem(openPlaylistId, item.itemId, 1)
+                                            onClicked: foopipeApp.movePlaylistItem(openPlaylistId, item.itemId, 1)
                                         }
                                         Button {
                                             implicitWidth: 44
                                             text: "\u2715"
                                             onClicked: {
                                                 const title = item.title
-                                                if (upipeApp.removePlaylistItem(openPlaylistId, item.itemId))
+                                                if (foopipeApp.removePlaylistItem(openPlaylistId, item.itemId))
                                                     showToast("Removed from " + openPlaylistName + ": " + title)
                                             }
                                         }
@@ -1713,7 +1713,7 @@ ApplicationWindow {
 
                         Label {
                             Layout.fillWidth: true
-                            visible: openPlaylistId < 0 && upipeApp.playlists.length === 0
+                            visible: openPlaylistId < 0 && foopipeApp.playlists.length === 0
                             text: "No playlists yet. Create one above, or tap \"+ Playlist\" on a video."
                             color: secondaryText
                             horizontalAlignment: Text.AlignHCenter
@@ -1736,14 +1736,14 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Text {
                                 Layout.fillWidth: true
-                                text: "Watch history (" + upipeApp.watchHistory.length + ")"
+                                text: "Watch history (" + foopipeApp.watchHistory.length + ")"
                                 color: primaryText
                                 font.bold: true
                                 font.pixelSize: 15
                             }
                             Button {
                                 text: "Clear all"
-                                enabled: upipeApp.watchHistory.length > 0
+                                enabled: foopipeApp.watchHistory.length > 0
                                 onClicked: {
                                     clearHistoryDialog.which = "watch"
                                     clearHistoryDialog.open()
@@ -1752,7 +1752,7 @@ ApplicationWindow {
                         }
                         Text {
                             Layout.fillWidth: true
-                            visible: upipeApp.watchHistory.length === 0
+                            visible: foopipeApp.watchHistory.length === 0
                             text: "Videos you play appear here. Tap one to play it again."
                             color: secondaryText
                             wrapMode: Text.Wrap
@@ -1762,12 +1762,12 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.preferredHeight: 3
-                            visible: upipeApp.watchHistory.length > 0
+                            visible: foopipeApp.watchHistory.length > 0
                             clip: true
                             spacing: 6
-                            model: upipeApp.watchHistory.length
+                            model: foopipeApp.watchHistory.length
                             delegate: Rectangle {
-                                readonly property var entry: upipeApp.watchHistory[index] || ({})
+                                readonly property var entry: foopipeApp.watchHistory[index] || ({})
                                 readonly property bool isLoaded: playerBusy && entry.mediaId === loadedMediaId
                                 width: ListView.view.width
                                 height: 68
@@ -1818,7 +1818,7 @@ ApplicationWindow {
                                     Button {
                                         implicitWidth: 44
                                         text: "\u2715"
-                                        onClicked: upipeApp.removeWatchHistoryItem(entry.serviceId, entry.mediaId)
+                                        onClicked: foopipeApp.removeWatchHistoryItem(entry.serviceId, entry.mediaId)
                                     }
                                 }
                             }
@@ -1828,14 +1828,14 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Text {
                                 Layout.fillWidth: true
-                                text: "Search history (" + upipeApp.recentSearches.length + ")"
+                                text: "Search history (" + foopipeApp.recentSearches.length + ")"
                                 color: primaryText
                                 font.bold: true
                                 font.pixelSize: 15
                             }
                             Button {
                                 text: "Clear all"
-                                enabled: upipeApp.recentSearches.length > 0
+                                enabled: foopipeApp.recentSearches.length > 0
                                 onClicked: {
                                     clearHistoryDialog.which = "search"
                                     clearHistoryDialog.open()
@@ -1848,9 +1848,9 @@ ApplicationWindow {
                             Layout.fillHeight: true
                             Layout.preferredHeight: 2
                             clip: true
-                            model: upipeApp.recentSearches.length
+                            model: foopipeApp.recentSearches.length
                             delegate: ItemDelegate {
-                                readonly property string searchText: upipeApp.recentSearches[index] || ""
+                                readonly property string searchText: foopipeApp.recentSearches[index] || ""
                                 width: ListView.view.width
                                 contentItem: RowLayout {
                                     Text {
@@ -1862,7 +1862,7 @@ ApplicationWindow {
                                     Button {
                                         implicitWidth: 44
                                         text: "\u2715"
-                                        onClicked: upipeApp.removeRecentSearch(searchText)
+                                        onClicked: foopipeApp.removeRecentSearch(searchText)
                                     }
                                 }
                                 onClicked: {
@@ -1897,7 +1897,7 @@ ApplicationWindow {
                             }
 
                             Text {
-                                text: upipeApp.appName + " version " + upipeApp.version
+                                text: foopipeApp.appName + " version " + foopipeApp.version
                                 color: secondaryText
                             }
 
@@ -1943,7 +1943,7 @@ ApplicationWindow {
                                         palette.highlight: serviceAccent
                                         background: Rectangle { radius: 6; color: surfaceBackground; border.color: isDarkTheme ? "#475569" : "#d7dfdb" }
                                         model: ["youtube", "soundcloud", "peertube", "bandcamp", "mediaccc"]
-                                        Component.onCompleted: currentIndex = Math.max(0, model.indexOf(upipeApp.getSetting("defaultService", "youtube").toString()))
+                                        Component.onCompleted: currentIndex = Math.max(0, model.indexOf(foopipeApp.getSetting("defaultService", "youtube").toString()))
                                         onActivated: setPreference("defaultService", currentText)
                                     }
                                 }
@@ -1967,7 +1967,7 @@ ApplicationWindow {
                                     }
                                     Switch {
                                         text: "Background playback"
-                                        checked: upipeApp.getSetting("backgroundPlayback", "false").toString() === "true"
+                                        checked: foopipeApp.getSetting("backgroundPlayback", "false").toString() === "true"
                                         onToggled: setPreference("backgroundPlayback", checked ? "true" : "false")
                                         contentItem: Text { text: parent.text; color: primaryText; leftPadding: parent.indicator.width + 8; verticalAlignment: Text.AlignVCenter }
                                     }
@@ -1995,19 +1995,19 @@ ApplicationWindow {
                                     }
                                     Switch {
                                         text: "Confirm downloads on mobile data"
-                                        checked: upipeApp.getSetting("confirmMobileDownloads", "true").toString() === "true"
+                                        checked: foopipeApp.getSetting("confirmMobileDownloads", "true").toString() === "true"
                                         onToggled: setPreference("confirmMobileDownloads", checked ? "true" : "false")
                                         contentItem: Text { text: parent.text; color: primaryText; leftPadding: parent.indicator.width + 8; verticalAlignment: Text.AlignVCenter }
                                     }
                                     Switch {
                                         text: "Save watch history"
-                                        checked: upipeApp.getSetting("saveWatchHistory", "true").toString() === "true"
+                                        checked: foopipeApp.getSetting("saveWatchHistory", "true").toString() === "true"
                                         onToggled: setPreference("saveWatchHistory", checked ? "true" : "false")
                                         contentItem: Text { text: parent.text; color: primaryText; leftPadding: parent.indicator.width + 8; verticalAlignment: Text.AlignVCenter }
                                     }
                                     Switch {
                                         text: "Save search history"
-                                        checked: upipeApp.getSetting("saveSearchHistory", "true").toString() === "true"
+                                        checked: foopipeApp.getSetting("saveSearchHistory", "true").toString() === "true"
                                         onToggled: setPreference("saveSearchHistory", checked ? "true" : "false")
                                         contentItem: Text { text: parent.text; color: primaryText; leftPadding: parent.indicator.width + 8; verticalAlignment: Text.AlignVCenter }
                                     }
@@ -2182,9 +2182,9 @@ ApplicationWindow {
                                 text: mediaPlayer.playbackState === MediaPlayer.PlayingState ? "Pause" : "Play"
                                 onClicked: {
                                     if (mediaPlayer.playbackState === MediaPlayer.PlayingState)
-                                        upipeApp.pausePlayback()
+                                        foopipeApp.pausePlayback()
                                     else
-                                        upipeApp.resumePlayback()
+                                        foopipeApp.resumePlayback()
                                     fullScreenControls.show()
                                 }
                             }
@@ -2231,7 +2231,7 @@ ApplicationWindow {
                         radius: parent.radius
                         z: 3
                         color: "#000000"
-                        visible: (upipeApp.workInProgress || awaitingPlayback) && activeView === 6
+                        visible: (foopipeApp.workInProgress || awaitingPlayback) && activeView === 6
                         Image {
                             anchors.fill: parent
                             source: selectedResult && selectedResult.thumbnailUrl ? selectedResult.thumbnailUrl : ""
@@ -2251,7 +2251,7 @@ ApplicationWindow {
                             Text {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
-                                text: upipeApp.workInProgress ? "Loading video…" : "Starting playback…"
+                                text: foopipeApp.workInProgress ? "Loading video…" : "Starting playback…"
                                 color: "#ffffff"
                                 font.pixelSize: 18
                                 font.bold: true
@@ -2268,7 +2268,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
                                 wrapMode: Text.Wrap
-                                visible: upipeApp.workInProgress
+                                visible: foopipeApp.workInProgress
                                 text: "Fetching the stream usually takes 15–20 seconds."
                                 color: "#e5e7eb"
                                 font.pixelSize: 13
@@ -2361,8 +2361,8 @@ ApplicationWindow {
                         text: mediaPlayer.playbackState === MediaPlayer.PlayingState ? "Pause" : "Play"
                         enabled: mediaPlayer.source.toString().length > 0
                         onClicked: mediaPlayer.playbackState === MediaPlayer.PlayingState
-                            ? upipeApp.pausePlayback()
-                            : upipeApp.resumePlayback()
+                            ? foopipeApp.pausePlayback()
+                            : foopipeApp.resumePlayback()
                     }
                     AccentButton {
                         Layout.fillWidth: true
@@ -2385,12 +2385,12 @@ ApplicationWindow {
                         rightPadding: 4
                         glyph: "■"
                         text: root.width < 520 ? "" : "Stop"
-                        enabled: mediaPlayer.source.toString().length > 0 || upipeApp.workInProgress
+                        enabled: mediaPlayer.source.toString().length > 0 || foopipeApp.workInProgress
                         onClicked: {
                             userStopped = true
-                            upipeApp.cancelPendingPlayback()
+                            foopipeApp.cancelPendingPlayback()
                             awaitingPlayback = false
-                            upipeApp.stopPlayback()
+                            foopipeApp.stopPlayback()
                         }
                     }
                 }
@@ -2495,7 +2495,7 @@ ApplicationWindow {
                         ? mediaPlayer.errorString
                         : (mediaPlayer.status === MediaPlayer.Buffering || mediaPlayer.status === MediaPlayer.Stalled
                             ? "Buffering..."
-                            : upipeApp.status)
+                            : foopipeApp.status)
                     color: secondaryText
                     wrapMode: Text.Wrap
                 }
@@ -2658,8 +2658,8 @@ ApplicationWindow {
         onError: {
             if (error !== MediaPlayer.NoError) {
                 awaitingPlayback = false
-                upipeApp.status = errorString
-                upipeApp.stopPlayback()
+                foopipeApp.status = errorString
+                foopipeApp.stopPlayback()
             }
         }
         onStatusChanged: {
@@ -2669,15 +2669,15 @@ ApplicationWindow {
     }
 
     Connections {
-        target: upipeApp
+        target: foopipeApp
         function onExtractedVideoChanged() { refreshDownloadFormats() }
-        function onFeedResultsChanged() { searchResults = upipeApp.feedResults }
+        function onFeedResultsChanged() { searchResults = foopipeApp.feedResults }
         function onWorkInProgressChanged() {
             // Extraction ended without a stream: nothing will start playing.
             // The status is set right after workInProgress, so check later.
-            if (!upipeApp.workInProgress && awaitingPlayback)
+            if (!foopipeApp.workInProgress && awaitingPlayback)
                 Qt.callLater(function() {
-                    if (!upipeApp.workInProgress && upipeApp.status !== "Player ready")
+                    if (!foopipeApp.workInProgress && foopipeApp.status !== "Player ready")
                         awaitingPlayback = false
                 })
         }
@@ -2697,12 +2697,12 @@ ApplicationWindow {
         function onPlaybackSourceChanged() {
             sourceChangedAt = Date.now()
             mediaPlayer.stop()
-            mediaPlayer.source = upipeApp.playbackSource
+            mediaPlayer.source = foopipeApp.playbackSource
         }
         function onPlaybackStateChanged() {
-            if (upipeApp.playbackState === 1)
+            if (foopipeApp.playbackState === 1)
                 mediaPlayer.play()
-            else if (upipeApp.playbackState === 2)
+            else if (foopipeApp.playbackState === 2)
                 mediaPlayer.pause()
             else
                 mediaPlayer.stop()
@@ -2717,7 +2717,7 @@ ApplicationWindow {
         running: mediaPlayer.playbackState === MediaPlayer.PlayingState
         onTriggered: {
             if (selectedWatchMediaId.length > 0 && selectedWatchMediaId === loadedMediaId) {
-                upipeApp.saveWatchPosition(watchServiceId, selectedWatchMediaId, loadedTitle,
+                foopipeApp.saveWatchPosition(watchServiceId, selectedWatchMediaId, loadedTitle,
                                            Math.floor(lastPosition / 1000))
             }
         }
@@ -2782,8 +2782,8 @@ ApplicationWindow {
             text: (deleteDialog.file ? deleteDialog.file.name : "") + "\n\nThe file is removed from the phone. This cannot be undone."
         }
         onAccepted: {
-            if (file && upipeApp.deleteDownloadedFile(file.path))
-                upipeApp.status = "Deleted " + file.name
+            if (file && foopipeApp.deleteDownloadedFile(file.path))
+                foopipeApp.status = "Deleted " + file.name
             refreshSavedFiles()
         }
     }
@@ -2801,7 +2801,7 @@ ApplicationWindow {
         onOpened: newPlaylistField.text = ""
 
         function addTo(playlistId, name) {
-            const result = upipeApp.addToPlaylist(playlistId, media, playlistId < 0 ? name : "")
+            const result = foopipeApp.addToPlaylist(playlistId, media, playlistId < 0 ? name : "")
             if (result === "added")
                 showToast("\u2713 Added to " + name)
             else if (result === "duplicate")
@@ -2825,7 +2825,7 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 clip: true
                 spacing: 4
-                model: upipeApp.playlists
+                model: foopipeApp.playlists
                 delegate: ItemDelegate {
                     width: ListView.view.width
                     height: 52
@@ -2853,7 +2853,7 @@ ApplicationWindow {
             }
             Text {
                 Layout.fillWidth: true
-                visible: upipeApp.playlists.length === 0
+                visible: foopipeApp.playlists.length === 0
                 text: "No playlists yet. Create one:"
                 color: secondaryText
             }
@@ -2896,15 +2896,15 @@ ApplicationWindow {
             wrapMode: Text.Wrap
             color: primaryText
             text: clearHistoryDialog.which === "watch"
-                ? "All " + upipeApp.watchHistory.length + " entries are removed. Playlists and downloaded files are kept."
-                : "All " + upipeApp.recentSearches.length + " searches are removed."
+                ? "All " + foopipeApp.watchHistory.length + " entries are removed. Playlists and downloaded files are kept."
+                : "All " + foopipeApp.recentSearches.length + " searches are removed."
         }
         onAccepted: {
             if (which === "watch") {
-                upipeApp.clearWatchHistory()
+                foopipeApp.clearWatchHistory()
                 showToast("Watch history cleared")
             } else {
-                upipeApp.clearSearchHistory()
+                foopipeApp.clearSearchHistory()
                 showToast("Search history cleared")
             }
         }
@@ -2929,7 +2929,7 @@ ApplicationWindow {
             const name = openPlaylistName
             if (playQueuePlaylistId === id)
                 clearQueue()
-            if (upipeApp.deletePlaylist(id))
+            if (foopipeApp.deletePlaylist(id))
                 showToast("Deleted playlist " + name)
             openPlaylistId = -1
         }
@@ -2950,7 +2950,7 @@ ApplicationWindow {
 
             Text {
                 Layout.fillWidth: true
-                text: upipeApp.workInProgress
+                text: foopipeApp.workInProgress
                     ? "Extracting available formats\u2026\n" + waitingMessage
                     : (downloadFormats.length > 0
                         ? "Choose format"
@@ -2958,7 +2958,7 @@ ApplicationWindow {
                 color: secondaryText
                 wrapMode: Text.Wrap
             }
-            ProgressBar { Layout.fillWidth: true; visible: upipeApp.workInProgress; indeterminate: true }
+            ProgressBar { Layout.fillWidth: true; visible: foopipeApp.workInProgress; indeterminate: true }
 
             ComboBox {
                 id: formatPicker
@@ -2999,7 +2999,7 @@ ApplicationWindow {
                 }
             }
 
-            Text { Layout.fillWidth: true; text: "Files are saved in UPipe's own Downloads folder. Progress is shown on the Downloads page."; color: secondaryText; wrapMode: Text.Wrap }
+            Text { Layout.fillWidth: true; text: "Files are saved in FooPipe's own Downloads folder. Progress is shown on the Downloads page."; color: secondaryText; wrapMode: Text.Wrap }
         }
 
         footer: DialogButtonBox {
@@ -3020,17 +3020,17 @@ ApplicationWindow {
                         const suffix = format.extension || ""
                         let fileName = downloadFileName.text.trim()
                         if (fileName.length === 0)
-                            fileName = "UPipe download"
+                            fileName = "FooPipe download"
                         if (!fileName.toLowerCase().endsWith(suffix.toLowerCase()))
                             fileName += suffix
-                        if (upipeApp.downloadUrl(format.url, fileName)) {
+                        if (foopipeApp.downloadUrl(format.url, fileName)) {
                             if (selectedResult) {
                                 const files = Object.assign({}, downloadFileByMedia)
                                 files[selectedResult.id] = fileName
                                 downloadFileByMedia = files
                             }
                             showToast("\u2193 Download started: " + fileName)
-                            upipeApp.status = "Downloading " + fileName
+                            foopipeApp.status = "Downloading " + fileName
                         } else {
                             showToast("\u26a0 Could not start the download")
                         }

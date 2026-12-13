@@ -17,7 +17,7 @@ private slots:
 
 void PeerTubeServiceTest::parseVideoFixture()
 {
-    const QString fixturePath = QStringLiteral(UPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/peertube_video_fixture.json");
+    const QString fixturePath = QStringLiteral(FooPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/peertube_video_fixture.json");
     QFile fixture(fixturePath);
     QVERIFY(fixture.exists());
     QVERIFY(fixture.open(QIODevice::ReadOnly));
@@ -36,7 +36,7 @@ void PeerTubeServiceTest::parseVideoFixture()
 
 void PeerTubeServiceTest::parseSearchFixture()
 {
-    const QString fixturePath = QStringLiteral(UPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/peertube_search_fixture.json");
+    const QString fixturePath = QStringLiteral(FooPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/peertube_search_fixture.json");
     QFile fixture(fixturePath);
     QVERIFY(fixture.exists());
     QVERIFY(fixture.open(QIODevice::ReadOnly));

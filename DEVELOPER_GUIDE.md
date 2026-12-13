@@ -1,6 +1,6 @@
-# UPipe developer guide
+# FooPipe developer guide
 
-This document covers how UPipe is built and why it is built that way:
+This document covers how FooPipe is built and why it is built that way:
 technologies, architecture, data flow, storage, the UI's conventions, and
 every Ubuntu Touch problem we hit along with how it was solved. It ends with
 step-by-step guides for common jobs.
@@ -8,7 +8,7 @@ step-by-step guides for common jobs.
 For using the app, see [USER_GUIDE.md](USER_GUIDE.md). The Ubuntu Touch
 build-and-install reference is in [UBUNTU_TOUCH.md](UBUNTU_TOUCH.md).
 
-Written for UPipe 0.1.24, tested on a Google Pixel 3a XL (`bonito`, arm64)
+Written for FooPipe 0.1.24, tested on a Google Pixel 3a XL (`bonito`, arm64)
 with Ubuntu Touch 24.04.
 
 ---
@@ -25,7 +25,7 @@ with Ubuntu Touch 24.04.
   plugin, then **media-hub**, then GStreamer. Only progressive streams play,
   so YouTube is limited to format 18 (360p).
 - **Where the code is:**
-  - `app/Application.*` is the facade QML talks to (`upipeApp`).
+  - `app/Application.*` is the facade QML talks to (`foopipeApp`).
   - `ui/Main.qml` is the whole UI.
   - `core/` holds the database, downloads, yt-dlp runner, HTTP and the
     playback state.
@@ -33,8 +33,8 @@ with Ubuntu Touch 24.04.
 - **Threading:** slow work runs on a `std::thread`, and the result comes back
   to the GUI thread with `QMetaObject::invokeMethod(..., Qt::QueuedConnection)`.
   Every job carries a **request id**, and stale results are dropped.
-- **Storage:** SQLite at `~/.local/share/upipe.abraham/upipe.db`. Downloads go
-  to `~/.local/share/upipe.abraham/Downloads`. New columns are added in
+- **Storage:** SQLite at `~/.local/share/foopipe.half-refactored/foopipe.db`. Downloads go
+  to `~/.local/share/foopipe.half-refactored/Downloads`. New columns are added in
   `ensureSchema()` with `ALTER TABLE`.
 - **The five rules that cost us the most time:**
   1. Never bind to `MediaPlayer.seekable`, `hasVideo` or `volume` on Ubuntu
@@ -52,10 +52,10 @@ with Ubuntu Touch 24.04.
   # inside the phone's Libertine "noble" container
   cmake -S . -B build && nice -n 19 cmake --build build --parallel 2
   QT_QPA_PLATFORM=offscreen ctest --test-dir build
-  DESTDIR=/tmp/upipe-stage cmake --install build
+  DESTDIR=/tmp/foopipe-stage cmake --install build
   # on the phone
-  click build --no-validate /tmp/upipe-stage
-  busctl --system call com.lomiri.click /com/lomiri/click com.lomiri.click Install s ~/upipe.abraham_<version>_arm64.click
+  click build --no-validate /tmp/foopipe-stage
+  busctl --system call com.lomiri.click /com/lomiri/click com.lomiri.click Install s ~/foopipe.half-refactored_<version>_arm64.click
   ```
 
 ---
@@ -89,7 +89,7 @@ with Ubuntu Touch 24.04.
 | Extraction | **yt-dlp** (standalone aarch64 build), called with `QProcess` | YouTube and SoundCloud search and streams |
 | JS runtime | **Deno** | Lets yt-dlp solve YouTube's player challenge, which unlocks format 18 |
 | Build | **CMake** + **CTest** | Native and click builds |
-| Packaging | **click** + **AppArmor** (`upipe.apparmor`: `networking`, `audio`, `video`) | Installing on Ubuntu Touch |
+| Packaging | **click** + **AppArmor** (`foopipe.apparmor`: `networking`, `audio`, `video`) | Installing on Ubuntu Touch |
 | Phone build host | **Libertine** container (`noble`, arm64) | Building on the phone itself |
 | Optional | **Clickable** (`clickable.yaml`) | Cross-building from a PC with Docker |
 | CI | GitHub Actions (`.github/workflows/release.yml`) | Native build and tests on every push. A `v*` tag also builds arm64/armhf/amd64 clicks with Clickable, bundling checksum-verified yt-dlp and Deno (none for armhf), and publishes a GitHub release |
@@ -102,7 +102,7 @@ with Ubuntu Touch 24.04.
 ```
 app/
   main.cpp              start-up: scale factor, style, app name, QML engine
-  Application.h/.cpp    UPipeApplication: the facade QML calls (search, play,
+  Application.h/.cpp    FooPipeApplication: the facade QML calls (search, play,
                         download, playlists, history, settings)
 core/
   database/             DatabaseManager: SQLite schema, queries, migrations
@@ -120,7 +120,7 @@ ui/Main.qml             the whole UI (≈2,750 lines)
 tests/unit/             7 Qt Test suites; tests/fixtures/ holds recorded JSON
 bundle/                 (gitignored) yt-dlp/ and deno for the click
 assets/                 icon
-manifest.json, upipe.desktop, upipe.apparmor   click metadata
+manifest.json, foopipe.desktop, foopipe.apparmor   click metadata
 ```
 
 ---
@@ -133,7 +133,7 @@ manifest.json, upipe.desktop, upipe.apparmor   click metadata
 │ MediaPlayer + VideoOutput (one instance, never recreated)            │
 └───────────────▲───────────────────────────────┬──────────────────────┘
        properties/signals                 Q_INVOKABLE calls
-┌───────────────┴──── app/Application (upipeApp) ┴──────────────────────┐
+┌───────────────┴──── app/Application (foopipeApp) ┴──────────────────────┐
 │ request ids · worker threads · state for QML (status, results,        │
 │ extractedVideo, playbackSource/State, downloads, playlists, history)  │
 └──┬──────────────┬───────────────┬───────────────┬──────────────┬─────┘
@@ -146,7 +146,7 @@ DatabaseManager DownloadManager YtDlpRunner    HttpClient   PlaybackEngine
 
 ### 3.1 The facade
 
-`UPipeApplication` is registered as the context property `upipeApp`
+`FooPipeApplication` is registered as the context property `foopipeApp`
 (`app/main.cpp`). QML never talks to `core/` directly:
 
 - **Properties with NOTIFY signals:** `searchResults`, `extractedVideo`,
@@ -194,8 +194,8 @@ play anything. QML's `MediaPlayer` follows it:
 
 ```qml
 Connections {
-    target: upipeApp
-    function onPlaybackSourceChanged() { mediaPlayer.stop(); mediaPlayer.source = upipeApp.playbackSource }
+    target: foopipeApp
+    function onPlaybackSourceChanged() { mediaPlayer.stop(); mediaPlayer.source = foopipeApp.playbackSource }
     function onPlaybackStateChanged()  { /* 1 = play, 2 = pause, else stop */ }
 }
 ```
@@ -218,7 +218,7 @@ Each `services/<name>/` class implements `ServiceInterface`. Its
 `parseSearch` and media parsers turn JSON into the structs in
 `models/MediaModels.h`, so they can be tested against fixtures without
 network. `YtDlpRunner` finds the bundled binary next to the executable,
-passes `--ignore-config --no-warnings --cache-dir ~/.cache/upipe.abraham`
+passes `--ignore-config --no-warnings --cache-dir ~/.cache/foopipe.half-refactored`
 and `--js-runtimes deno:<path>`, and applies a timeout.
 
 ---
@@ -227,7 +227,7 @@ and `--js-runtimes deno:<path>`, and applies a timeout.
 
 ### 4.1 Search
 
-1. `runSearch()` in QML calls `upipeApp.searchAsync(service, query)`.
+1. `runSearch()` in QML calls `foopipeApp.searchAsync(service, query)`.
 2. A worker thread calls `search()`, which runs yt-dlp or the HTTP API and a
    parser.
 3. The result is checked against `m_searchRequestId`, then
@@ -268,7 +268,7 @@ and `--js-runtimes deno:<path>`, and applies a timeout.
 1. `downloadSelected()` opens the dialog and calls `extractVideoAsync`.
 2. Formats are filtered to `protocol` `http`/`https`/empty (HLS/DASH can't
    be saved as one file) and sorted: mixed, then audio, then video.
-3. `upipeApp.downloadUrl(url, name)` hands the job to `DownloadManager`.
+3. `foopipeApp.downloadUrl(url, name)` hands the job to `DownloadManager`.
 4. `DownloadManager` downloads in **10 MB `Range` requests**
    (`requestNextChunk` / `onChunkFinished`). It reads the total from
    `Content-Range`, follows redirects (`NoLessSafeRedirectPolicy`), and
@@ -343,12 +343,12 @@ dialog and the "More results" button.
 
 | What | Where (confined click) |
 |---|---|
-| Database | `~/.local/share/upipe.abraham/upipe.db` |
-| Downloads | `~/.local/share/upipe.abraham/Downloads/` |
-| yt-dlp / Deno cache | `~/.cache/upipe.abraham/` |
-| Program, yt-dlp, Deno | `/opt/click.ubuntu.com/upipe.abraham/current/` (read-only) |
+| Database | `~/.local/share/foopipe.half-refactored/foopipe.db` |
+| Downloads | `~/.local/share/foopipe.half-refactored/Downloads/` |
+| yt-dlp / Deno cache | `~/.cache/foopipe.half-refactored/` |
+| Program, yt-dlp, Deno | `/opt/click.ubuntu.com/foopipe.half-refactored/current/` (read-only) |
 
-On desktop, Qt's `AppDataLocation` for the application name `upipe.abraham`
+On desktop, Qt's `AppDataLocation` for the application name `foopipe.half-refactored`
 is used; downloads go to the user's Downloads folder.
 
 ### 5.1 Schema
@@ -443,7 +443,7 @@ adb push ui/Main.qml /tmp/MainCheck.qml
 adb shell 'QT_QPA_PLATFORM=offscreen timeout 8 qmlscene /tmp/MainCheck.qml 2>&1 | grep MainCheck.qml'
 ```
 
-Errors about `upipeApp` being undefined are expected (there is no C++ side).
+Errors about `foopipeApp` being undefined are expected (there is no C++ side).
 Anything else, such as syntax errors or unknown properties, is a real
 problem.
 
@@ -458,9 +458,9 @@ are in [UBUNTU_TOUCH.md](UBUNTU_TOUCH.md).
 
 | Problem | Solution |
 |---|---|
-| No audio or video at all ("Video playback will not function") | `upipe.apparmor` needs the `audio` and `video` policy groups, not only `networking` |
+| No audio or video at all ("Video playback will not function") | `foopipe.apparmor` needs the `audio` and `video` policy groups, not only `networking` |
 | `yt-dlp` can't be started | A confined app may only execute files from its own package. Bundle yt-dlp and Deno in `bundle/`; CMake installs them |
-| Settings never saved | Qt used `~/.local/share/abraham-ny/…`. Only folders named after the click (`upipe.abraham`) are writable, so set the application name to `upipe.abraham` and the organization to empty |
+| Settings never saved | Qt used `~/.local/share/abraham-ny/…`. Only folders named after the click (`foopipe.half-refactored`) are writable, so set the application name to `foopipe.half-refactored` and the organization to empty |
 | Downloads fail | `~/Downloads` is not writable. Use `AppDataLocation/Downloads` when `APP_ID` is set |
 | New permissions ignored | The AppArmor profile is regenerated only for a **new version**. Bump the version on every install |
 
@@ -478,14 +478,14 @@ from desktop GStreamer in nine ways:
 3. **Only progressive streams play.** media-hub can't merge separate audio
    and video, so YouTube plays format 18 (360p).
 4. **The URL must accept a whole-file request.** URLs from yt-dlp's fast
-   `android_vr` client accept only bounded ranges and return **403**. UPipe
+   `android_vr` client accept only bounded ranges and return **403**. FooPipe
    uses yt-dlp's default clients, which take about 18 s instead of about 7 s.
 5. **`seekable` stays false**, because `seekableChanged` is never emitted.
    Reading it in code returns true, but bindings never update. Use
    `duration > 0`.
 6. **Seeks less than 250 ms apart are dropped.** While a seek runs,
    `position` reads garbage (for example `-140462611`), and a seek to exactly
-   `duration` counts as end of media. UPipe seeks once on slider release and
+   `duration` counts as end of media. FooPipe seeks once on slider release and
    keeps the last plausible position.
 7. **A new source produces a false "end of media".** `setMedia()` calls
    `stop()` and `playbackComplete()`, so QML sees `EndOfMedia` for the *old*
@@ -517,9 +517,9 @@ from desktop GStreamer in nine ways:
 ### 7.4 Downloading from googlevideo
 
 - One long request gets **cut off** part-way, leaving truncated files. So
-  UPipe uses 10 MB `Range` requests. Fresh format-18 URLs accept open,
+  FooPipe uses 10 MB `Range` requests. Fresh format-18 URLs accept open,
   bounded and offset ranges.
-- Qt 5's `QNetworkAccessManager` doesn't follow redirects by default. UPipe
+- Qt 5's `QNetworkAccessManager` doesn't follow redirects by default. FooPipe
   sets `QNetworkRequest::NoLessSafeRedirectPolicy`.
 - SoundCloud often offers **only HLS**. Saving the playlist gave a 13 KB
   `.m4a`. Such formats are now hidden, and the dialog explains why.
@@ -575,7 +575,7 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 
 | Suite | File | Covers |
 |---|---|---|
-| `upipe_tests` | `test_soundcloud_service.cpp` | SoundCloud search and track parsing |
+| `foopipe_tests` | `test_soundcloud_service.cpp` | SoundCloud search and track parsing |
 | `youtube_tests` | `test_youtube_service.cpp` | yt-dlp search and media JSON, formats, thumbnails |
 | `peertube_tests` | `test_peertube_service.cpp` | PeerTube search and video |
 | `bandcamp_tests` | `test_bandcamp_service.cpp` | Bandcamp album parsing |
@@ -601,7 +601,7 @@ phone:
 sudo apt install cmake g++ qtbase5-dev qtdeclarative5-dev qtquickcontrols2-5-dev \
   qtmultimedia5-dev libqt5sql5-sqlite qml-module-qtmultimedia yt-dlp
 cmake -S . -B build && cmake --build build --parallel
-./build/UPipe
+./build/FooPipe
 ```
 
 On desktop, yt-dlp from `PATH` is used if `bundle/` is empty.
@@ -616,39 +616,39 @@ On desktop, yt-dlp from `PATH` is used if `bundle/` is empty.
 4. **Copy the sources** into the container's home:
 
    ```bash
-   U=/home/phablet/.local/share/libertine-container/user-data/noble/upipe-src
+   U=/home/phablet/.local/share/libertine-container/user-data/noble/foopipe-src
    tar -cf - app ui core models services tests CMakeLists.txt qml.qrc manifest.json \
-     upipe.desktop upipe.apparmor assets bundle | adb shell "mkdir -p $U && tar -xf - -C $U"
+     foopipe.desktop foopipe.apparmor assets bundle | adb shell "mkdir -p $U && tar -xf - -C $U"
    ```
 
 5. **Build, test and stage** inside the container:
 
    ```bash
    adb shell 'export XDG_RUNTIME_DIR=/run/user/32011; nice -n 19 libertine-launch -i noble /bin/bash -c "
-     cd ~/upipe-src && cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/ &&
+     cd ~/foopipe-src && cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/ &&
      nice -n 19 cmake --build build --parallel 2 &&
      QT_QPA_PLATFORM=offscreen ctest --test-dir build &&
-     rm -rf /tmp/upipe-stage && DESTDIR=/tmp/upipe-stage cmake --install build"'
+     rm -rf /tmp/foopipe-stage && DESTDIR=/tmp/foopipe-stage cmake --install build"'
    ```
 
 6. **Pack and install** on the phone:
 
    ```bash
-   adb shell 'sed -i "s/@CLICK_ARCH@/arm64/" /tmp/upipe-stage/manifest.json &&
-     cd ~ && nice -n 19 click build --no-validate /tmp/upipe-stage &&
+   adb shell 'sed -i "s/@CLICK_ARCH@/arm64/" /tmp/foopipe-stage/manifest.json &&
+     cd ~ && nice -n 19 click build --no-validate /tmp/foopipe-stage &&
      busctl --system --timeout=240 call com.lomiri.click /com/lomiri/click \
-       com.lomiri.click Install s /home/phablet/upipe.abraham_<version>_arm64.click'
+       com.lomiri.click Install s /home/phablet/foopipe.half-refactored_<version>_arm64.click'
    ```
 
-7. **Check** that the launcher shows *UPipe <version>*. Close the old
+7. **Check** that the launcher shows *FooPipe <version>*. Close the old
    instance before you open the new one.
 
 Packing about 180 MB at low priority takes a few minutes; that is normal.
 
 ### 9.3 Release checklist
 
-- [ ] Version bumped in `manifest.json`, `upipe.desktop` (`Name=UPipe x.y.z`),
-      `CMakeLists.txt` (`project(UPipe VERSION …)`), `app/main.cpp` and
+- [ ] Version bumped in `manifest.json`, `foopipe.desktop` (`Name=FooPipe x.y.z`),
+      `CMakeLists.txt` (`project(FooPipe VERSION …)`), `app/main.cpp` and
       `app/Application.cpp` (`m_version`).
 - [ ] Version mentions in `UBUNTU_TOUCH.md` and the user guide updated.
 - [ ] `ctest` passes; the offscreen QML check is clean.
@@ -663,7 +663,7 @@ Packing about 180 MB at low priority takes a few minutes; that is normal.
 
 1. Add `services/<name>/<Name>Service.h/.cpp`, implementing
    `ServiceInterface` (`serviceId`, `parseSearch`, media parsing).
-2. Register it in `UPipeApplication` (`m_serviceRegistry.registerService`).
+2. Register it in `FooPipeApplication` (`m_serviceRegistry.registerService`).
    Route it in `search()`, `extractVideo()` and `serviceSearchUrl()`.
 3. Record a search and a media response into `tests/fixtures/`, and add a
    test suite plus an `add_test` in `CMakeLists.txt`.
@@ -694,8 +694,8 @@ Packing about 180 MB at low priority takes a few minutes; that is normal.
 ```bash
 adb shell journalctl --user -f SYSLOG_IDENTIFIER=aa-exec        # app output
 adb shell journalctl -f SYSLOG_IDENTIFIER=media-hub-server      # stream errors, 403s
-adb shell dmesg | grep 'DENIED.*upipe'                           # sandbox denials
-adb shell 'journalctl --no-pager --since -10min | grep -i upipe' # lifecycle (start/stop)
+adb shell dmesg | grep 'DENIED.*foopipe'                           # sandbox denials
+adb shell 'journalctl --no-pager --since -10min | grep -i foopipe' # lifecycle (start/stop)
 ```
 
 Inspect media-hub sessions (`CanSeek`, `PlaybackRate`, `Volume`):

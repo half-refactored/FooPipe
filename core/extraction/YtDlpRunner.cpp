@@ -28,7 +28,7 @@ QString cacheDir()
 {
     QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
     if (dir.isEmpty()) {
-        dir = QDir::tempPath() + QStringLiteral("/upipe");
+        dir = QDir::tempPath() + QStringLiteral("/foopipe");
     }
     QDir().mkpath(dir);
     return dir;

@@ -21,7 +21,7 @@
 #include "services/youtube/YouTubeService.h"
 #include "services/youtube_music/YouTubeMusicService.h"
 
-class UPipeApplication : public QObject
+class FooPipeApplication : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QString appName READ appName CONSTANT)
@@ -43,8 +43,8 @@ class UPipeApplication : public QObject
     Q_PROPERTY(int playbackPosition READ playbackPosition NOTIFY playbackPositionChanged)
 
 public:
-    explicit UPipeApplication(QObject* parent = nullptr);
-    ~UPipeApplication() override;
+    explicit FooPipeApplication(QObject* parent = nullptr);
+    ~FooPipeApplication() override;
 
     QString appName() const;
     QString version() const;

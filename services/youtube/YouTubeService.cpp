@@ -64,7 +64,7 @@ bool YouTubeService::parseSearch(const QByteArray& payload, QList<SearchResult>&
         result.url = QUrl(entryUrl.isEmpty()
             ? QStringLiteral("https://www.youtube.com/watch?v=") + id
             : entryUrl);
-        result.thumbnailUrl = QUrl(upipe::parse::ytDlpThumbnail(entry));
+        result.thumbnailUrl = QUrl(foopipe::parse::ytDlpThumbnail(entry));
         result.durationSeconds = static_cast<int>(entry.value(QStringLiteral("duration")).toDouble());
         results.append(result);
     };
@@ -201,7 +201,7 @@ bool YouTubeService::extractMediaUrl(const QString& mediaUrl, Video& video, QStr
     // answer bounded byte ranges; media-hub's GStreamer source requests the whole
     // file and gets HTTP 403, so nothing plays.
     if (canHandleUrl(mediaUrl)) {
-        // UPipe plays progressive streams only; skipping the HLS manifest saves ~2 s.
+        // FooPipe plays progressive streams only; skipping the HLS manifest saves ~2 s.
         arguments << QStringLiteral("--extractor-args") << QStringLiteral("youtube:skip=hls");
     }
     arguments << mediaUrl;

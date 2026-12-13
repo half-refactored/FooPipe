@@ -1,6 +1,6 @@
-# UPipe on Ubuntu Touch — build, install and troubleshooting
+# FooPipe on Ubuntu Touch — build, install and troubleshooting
 
-This guide covers what it takes to make UPipe actually play media on an
+This guide covers what it takes to make FooPipe actually play media on an
 Ubuntu Touch phone. Everything here was worked out and verified on a real
 device:
 
@@ -9,7 +9,7 @@ device:
 | Device | Google **Pixel 3a XL** (`bonito`), arm64 |
 | OS | Ubuntu Touch 24.04 (Lomiri, Qt 5.15, media-hub) |
 | Screen | 1080 × 2160, `GRID_UNIT_PX=25` (scale factor 3.125) |
-| Result | YouTube search, thumbnails, 360p video playback with sound, seeking and downloads working in UPipe 0.1.24 |
+| Result | YouTube search, thumbnails, 360p video playback with sound, seeking and downloads working in FooPipe 0.1.24 |
 
 Other devices should behave the same way, except for the grid unit (screen
 scale) and the speed numbers below.
@@ -21,14 +21,14 @@ scale) and the speed numbers below.
 A click app runs confined by AppArmor. Several things that work on desktop
 Linux fail silently on the phone:
 
-| Symptom | Cause | Fix in UPipe |
+| Symptom | Cause | Fix in FooPipe |
 |---|---|---|
-| No sound or video at all; log says *"Video playback will not function"* | `upipe.apparmor` only requested `networking`, so media-hub refused the app | Add the `audio` and `video` policy groups |
+| No sound or video at all; log says *"Video playback will not function"* | `foopipe.apparmor` only requested `networking`, so media-hub refused the app | Add the `audio` and `video` policy groups |
 | YouTube / SoundCloud search fails: *"Could not start yt-dlp"* | `yt-dlp` is not on the phone, and a confined app may only execute files inside its own click package | Bundle yt-dlp (and Deno) in the package, see §3 |
-| Settings, history and subscriptions are never saved | Organization name `abraham-ny` made Qt write to `~/.local/share/abraham-ny/…`; only folders named after the click package are writable | Application name `upipe.abraham`, no organization (`app/main.cpp`) |
-| Downloads fail | `~/Downloads` is not writable from the sandbox | Confined builds save to `~/.local/share/upipe.abraham/Downloads` |
+| Settings, history and subscriptions are never saved | Organization name `abraham-ny` made Qt write to `~/.local/share/abraham-ny/…`; only folders named after the click package are writable | Application name `foopipe.half-refactored`, no organization (`app/main.cpp`) |
+| Downloads fail | `~/Downloads` is not writable from the sandbox | Confined builds save to `~/.local/share/foopipe.half-refactored/Downloads` |
 | UI is tiny, buttons have no labels, cards overlap | Lomiri forces the **Suru** Quick Controls style and does not set a Qt scale factor; the QML uses plain pixel sizes | Set `QT_SCALE_FACTOR = GRID_UNIT_PX / 8` and use the `Default` style (`app/main.cpp`) |
-| Search results show letters instead of thumbnails | `yt-dlp --flat-playlist` returns a `thumbnails` list, not `thumbnail` | `upipe::parse::ytDlpThumbnail()` |
+| Search results show letters instead of thumbnails | `yt-dlp --flat-playlist` returns a `thumbnails` list, not `thumbnail` | `foopipe::parse::ytDlpThumbnail()` |
 
 ## 2. Video playback pitfalls (media-hub)
 
@@ -49,11 +49,11 @@ Qt Multimedia on Ubuntu Touch goes through the `aal` plugin to the
 4. **The stream URL must accept a plain whole-file request.** GStreamer's
    `souphttpsrc` requests the whole file (open-ended range). URLs from
    yt-dlp's fast `android_vr` client only answer bounded ranges and return
-   **HTTP 403** in media-hub, so UPipe uses yt-dlp's default clients.
+   **HTTP 403** in media-hub, so FooPipe uses yt-dlp's default clients.
 
 5. **`MediaPlayer.seekable` stays false.** The plugin can always seek but
    never emits `seekableChanged`, so anything bound to `seekable` keeps its
-   initial `false`. UPipe enables seeking once `duration > 0`.
+   initial `false`. FooPipe enables seeking once `duration > 0`.
 6. **Seek requests less than 250 ms apart are dropped**, and while a seek runs
    `position` briefly reads garbage (e.g. `-140462611`). Seek relative to the
    last plausible position, and seek once when the slider is released, not
@@ -90,7 +90,7 @@ rm -f *.zip *.sha256sum SHA2-256SUMS
 
 CMake installs `bundle/yt-dlp/` and `bundle/deno` into the click when they
 exist. `core/extraction/YtDlpRunner` prefers the bundled copies and keeps the
-yt-dlp and Deno caches in `~/.cache/upipe.abraham`. The click grows to about
+yt-dlp and Deno caches in `~/.cache/foopipe.half-refactored`. The click grows to about
 80 MB compressed (about 180 MB installed).
 
 **Speed on the Pixel 3a XL:** opening a YouTube video takes about **18 s**.
@@ -120,13 +120,13 @@ then:
 
 ```bash
 libertine-launch -i noble /bin/bash -c '
-  cd ~/upipe-src &&
+  cd ~/foopipe-src &&
   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/ &&
   nice -n 19 cmake --build build --parallel 2 &&
   QT_QPA_PLATFORM=offscreen ctest --test-dir build &&
-  DESTDIR=/tmp/upipe-stage cmake --install build'
-sed -i 's/@CLICK_ARCH@/arm64/' /tmp/upipe-stage/manifest.json
-nice -n 19 click build --no-validate /tmp/upipe-stage
+  DESTDIR=/tmp/foopipe-stage cmake --install build'
+sed -i 's/@CLICK_ARCH@/arm64/' /tmp/foopipe-stage/manifest.json
+nice -n 19 click build --no-validate /tmp/foopipe-stage
 ```
 
 **Use `nice -n 19` and at most 2 parallel jobs.** A full-core build makes the
@@ -138,10 +138,10 @@ Ubuntu Touch 24.04 has no `pkcon`. Install through the click service:
 
 ```bash
 busctl --system call com.lomiri.click /com/lomiri/click \
-  com.lomiri.click Install s /home/phablet/upipe.abraham_0.1.24_arm64.click
+  com.lomiri.click Install s /home/phablet/foopipe.half-refactored_0.1.24_arm64.click
 ```
 
-- **Bump the version for every install** (`manifest.json`, `upipe.desktop`
+- **Bump the version for every install** (`manifest.json`, `foopipe.desktop`
   `Name=`, `CMakeLists.txt`, `app/main.cpp`, `app/Application.cpp`). The
   AppArmor profile is only regenerated for a new version, and the launcher
   name shows which build is installed.
@@ -159,7 +159,7 @@ adb shell journalctl --user -f SYSLOG_IDENTIFIER=aa-exec
 # media-hub (stream errors such as HTTP 403 show up here)
 adb shell journalctl -f SYSLOG_IDENTIFIER=media-hub-server
 # sandbox denials
-adb shell dmesg | grep 'DENIED.*upipe'
+adb shell dmesg | grep 'DENIED.*foopipe'
 # screenshot (raw 1080x2160 RGBA on the Pixel 3a XL) -- see the warning below
 adb shell mirscreencast -m /run/user/32011/mir_socket_trusted -n 1 -f /tmp/shot.rgba
 ```

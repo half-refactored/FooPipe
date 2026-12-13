@@ -1,11 +1,11 @@
-# Building UPipe
+# Building FooPipe
 
 ## Desktop build
 
 ```bash
 cmake -S . -B build
 cmake --build build
-./build/UPipe
+./build/FooPipe
 ```
 
 ## Prerequisites

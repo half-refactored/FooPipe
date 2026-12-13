@@ -37,7 +37,7 @@ void DatabaseManagerTest::settingsAndHistoryRoundTrip()
     QTemporaryDir tempDir;
     QVERIFY(tempDir.isValid());
 
-    const QString dbPath = tempDir.path() + QStringLiteral("/upipe.db");
+    const QString dbPath = tempDir.path() + QStringLiteral("/foopipe.db");
     DatabaseManager db;
     QVERIFY(db.open(dbPath));
 
@@ -59,8 +59,8 @@ void DatabaseManagerTest::appSettingsAndSearchHistoryIntegration()
     QTemporaryDir tempDir;
     QVERIFY(tempDir.isValid());
 
-    UPipeApplication app;
-    QVERIFY(app.openDatabase(tempDir.path() + QStringLiteral("/upipe.db")));
+    FooPipeApplication app;
+    QVERIFY(app.openDatabase(tempDir.path() + QStringLiteral("/foopipe.db")));
     QVERIFY(app.setSetting(QStringLiteral("theme"), QStringLiteral("light")));
     QCOMPARE(app.getSetting(QStringLiteral("theme")).toString(), QStringLiteral("light"));
     QVERIFY(app.setSetting(QStringLiteral("theme"), QStringLiteral("true_black")));
@@ -75,8 +75,8 @@ void DatabaseManagerTest::appHonorsHistoryPreferences()
     QTemporaryDir tempDir;
     QVERIFY(tempDir.isValid());
 
-    UPipeApplication app;
-    QVERIFY(app.openDatabase(tempDir.path() + QStringLiteral("/upipe.db")));
+    FooPipeApplication app;
+    QVERIFY(app.openDatabase(tempDir.path() + QStringLiteral("/foopipe.db")));
     QVERIFY(app.setSetting(QStringLiteral("saveSearchHistory"), QStringLiteral("false")));
     QVERIFY(app.setSetting(QStringLiteral("saveWatchHistory"), QStringLiteral("false")));
 
@@ -96,7 +96,7 @@ void DatabaseManagerTest::appHonorsHistoryPreferences()
 
 void DatabaseManagerTest::appServiceCatalogIntegration()
 {
-    UPipeApplication app;
+    FooPipeApplication app;
 
     const QStringList services = app.availableServices();
     QVERIFY(services.contains(QStringLiteral("soundcloud")));
@@ -144,7 +144,7 @@ void DatabaseManagerTest::appSearchPipelineIntegration()
         socket->deleteLater();
     });
 
-    UPipeApplication app;
+    FooPipeApplication app;
     const QVariantList results = app.search(QStringLiteral("soundcloud"), QStringLiteral("cats"), url);
     QVERIFY(!results.isEmpty());
     QCOMPARE(results.first().toMap().value(QStringLiteral("title")).toString(), QStringLiteral("Example track"));
@@ -153,7 +153,7 @@ void DatabaseManagerTest::appSearchPipelineIntegration()
 
 void DatabaseManagerTest::appSearchFailsClearlyWhenNetworkFails()
 {
-    UPipeApplication app;
+    FooPipeApplication app;
     const QVariantList results = app.search(QStringLiteral("soundcloud"), QStringLiteral("cats"), QUrl(QStringLiteral("https://example.invalid/not-found")));
     QVERIFY(results.isEmpty());
     QVERIFY(app.status().startsWith(QStringLiteral("Search failed:")));
@@ -161,9 +161,9 @@ void DatabaseManagerTest::appSearchFailsClearlyWhenNetworkFails()
 
 void DatabaseManagerTest::appVideoExtractionIntegration()
 {
-    UPipeApplication app;
+    FooPipeApplication app;
     const QVariantMap video = app.extractVideo(QStringLiteral("soundcloud"), QStringLiteral("1234"),
-        QUrl::fromLocalFile(QStringLiteral(UPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/soundcloud_track_fixture.json")));
+        QUrl::fromLocalFile(QStringLiteral(FooPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/soundcloud_track_fixture.json")));
     QVERIFY(!video.isEmpty());
     QCOMPARE(video.value(QStringLiteral("title")).toString(), QStringLiteral("Example track"));
     QVERIFY(!video.value(QStringLiteral("audioStreams")).toList().isEmpty());
@@ -171,7 +171,7 @@ void DatabaseManagerTest::appVideoExtractionIntegration()
 
 void DatabaseManagerTest::appYouTubeExtractionIntegration()
 {
-    UPipeApplication app;
+    FooPipeApplication app;
     const QVariantMap video = app.extractVideo(
         QStringLiteral("youtube"),
         QStringLiteral("dQw4w9WgXcQ"));
@@ -319,8 +319,8 @@ void DatabaseManagerTest::watchHistoryRoundTrip()
 
 void DatabaseManagerTest::appPlaybackAndDownloadIntegration()
 {
-    UPipeApplication app;
-    const QUrl fixture = QUrl::fromLocalFile(QStringLiteral(UPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/soundcloud_track_fixture.json"));
+    FooPipeApplication app;
+    const QUrl fixture = QUrl::fromLocalFile(QStringLiteral(FooPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/soundcloud_track_fixture.json"));
     QVERIFY(app.playMedia(QStringLiteral("soundcloud"), QStringLiteral("1234"), fixture));
     QCOMPARE(app.playbackSource(), QStringLiteral("https://api.soundcloud.com/tracks/1234/stream?client_id=demo"));
     QCOMPARE(app.playbackState(), static_cast<int>(PlaybackState::Playing));

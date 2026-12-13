@@ -48,7 +48,7 @@ void ServiceRegistryTest::registerAndLookup()
 
 void ServiceRegistryTest::fixtureJsonLoads()
 {
-    const QString fixturePath = QStringLiteral(UPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/search_result_fixture.json");
+    const QString fixturePath = QStringLiteral(FooPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/search_result_fixture.json");
     QFile fixture(fixturePath);
     QVERIFY(fixture.exists());
     QVERIFY(fixture.open(QIODevice::ReadOnly));

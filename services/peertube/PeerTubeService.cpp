@@ -16,7 +16,7 @@ VideoStream makeVideoStreamFromJson(const QJsonObject& streamObject)
     stream.id = streamObject.value(QStringLiteral("id")).toString();
     stream.title = streamObject.value(QStringLiteral("label")).toString();
     stream.mimeType = streamObject.value(QStringLiteral("mimeType")).toString();
-    stream.url = upipe::parse::normalizeUrl(streamObject.value(QStringLiteral("fileUrl")).toString());
+    stream.url = foopipe::parse::normalizeUrl(streamObject.value(QStringLiteral("fileUrl")).toString());
     stream.width = streamObject.value(QStringLiteral("width")).toInt();
     stream.height = streamObject.value(QStringLiteral("height")).toInt();
     stream.bitrate = streamObject.value(QStringLiteral("size")).toInt();

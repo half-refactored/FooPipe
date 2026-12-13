@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(UPipe VERSION 0.1.24 LANGUAGES CXX)
+project(FooPipe VERSION 0.1.24 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -11,7 +11,7 @@ set(CMAKE_AUTORCC ON)
 find_package(Qt5 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Sql Network Test)
 find_package(Threads REQUIRED)
 
-add_library(upipe_core STATIC
+add_library(foopipe_core STATIC
     core/networking/HttpClient.cpp
     core/extraction/ParsingUtils.cpp
     core/extraction/ServiceRegistry.cpp
@@ -27,18 +27,18 @@ add_library(upipe_core STATIC
     services/youtube_music/YouTubeMusicService.cpp
 )
 
-target_include_directories(upipe_core PUBLIC
+target_include_directories(foopipe_core PUBLIC
     ${CMAKE_SOURCE_DIR}
 )
 
-target_link_libraries(upipe_core PUBLIC
+target_link_libraries(foopipe_core PUBLIC
     Qt5::Core
     Qt5::Network
     Qt5::Sql
     Threads::Threads
 )
 
-add_executable(UPipe
+add_executable(FooPipe
     app/main.cpp
     app/Application.cpp
     app/Application.h
@@ -46,16 +46,16 @@ add_executable(UPipe
     qml.qrc
 )
 
-target_include_directories(UPipe PRIVATE
+target_include_directories(FooPipe PRIVATE
     ${CMAKE_SOURCE_DIR}
 )
 
-target_compile_definitions(UPipe PRIVATE
-    UPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+target_compile_definitions(FooPipe PRIVATE
+    FooPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
 )
 
-target_link_libraries(UPipe PRIVATE
-    upipe_core
+target_link_libraries(FooPipe PRIVATE
+    foopipe_core
     Qt5::Core
     Qt5::Gui
     Qt5::Qml
@@ -66,7 +66,7 @@ target_link_libraries(UPipe PRIVATE
     Threads::Threads
 )
 
-add_executable(upipe_tests
+add_executable(foopipe_tests
     tests/unit/test_soundcloud_service.cpp
 )
 
@@ -96,16 +96,16 @@ add_executable(youtube_tests
     tests/unit/test_youtube_service.cpp
 )
 
-target_include_directories(upipe_tests PRIVATE
+target_include_directories(foopipe_tests PRIVATE
     ${CMAKE_SOURCE_DIR}
 )
 
-target_compile_definitions(upipe_tests PRIVATE
-    UPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+target_compile_definitions(foopipe_tests PRIVATE
+    FooPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
 )
 
-target_link_libraries(upipe_tests PRIVATE
-    upipe_core
+target_link_libraries(foopipe_tests PRIVATE
+    foopipe_core
     Qt5::Core
     Qt5::Network
     Qt5::Test
@@ -116,11 +116,11 @@ target_include_directories(peertube_tests PRIVATE
 )
 
 target_compile_definitions(peertube_tests PRIVATE
-    UPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    FooPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
 )
 
 target_link_libraries(peertube_tests PRIVATE
-    upipe_core
+    foopipe_core
     Qt5::Core
     Qt5::Network
     Qt5::Test
@@ -131,11 +131,11 @@ target_include_directories(bandcamp_tests PRIVATE
 )
 
 target_compile_definitions(bandcamp_tests PRIVATE
-    UPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    FooPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
 )
 
 target_link_libraries(bandcamp_tests PRIVATE
-    upipe_core
+    foopipe_core
     Qt5::Core
     Qt5::Network
     Qt5::Test
@@ -146,11 +146,11 @@ target_include_directories(mediaccc_tests PRIVATE
 )
 
 target_compile_definitions(mediaccc_tests PRIVATE
-    UPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    FooPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
 )
 
 target_link_libraries(mediaccc_tests PRIVATE
-    upipe_core
+    foopipe_core
     Qt5::Core
     Qt5::Network
     Qt5::Test
@@ -161,11 +161,11 @@ target_include_directories(playback_download_tests PRIVATE
 )
 
 target_compile_definitions(playback_download_tests PRIVATE
-    UPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    FooPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
 )
 
 target_link_libraries(playback_download_tests PRIVATE
-    upipe_core
+    foopipe_core
     Qt5::Core
     Qt5::Network
     Qt5::Test
@@ -180,15 +180,15 @@ target_include_directories(youtube_tests PRIVATE
 )
 
 target_compile_definitions(database_tests PRIVATE
-    UPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    FooPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
 )
 
 target_compile_definitions(youtube_tests PRIVATE
-    UPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    FooPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
 )
 
 target_link_libraries(database_tests PRIVATE
-    upipe_core
+    foopipe_core
     Qt5::Core
     Qt5::Sql
     Qt5::Network
@@ -196,45 +196,45 @@ target_link_libraries(database_tests PRIVATE
 )
 
 target_link_libraries(youtube_tests PRIVATE
-    upipe_core
+    foopipe_core
     Qt5::Core
     Qt5::Network
     Qt5::Test
 )
 
-set_target_properties(UPipe PROPERTIES
+set_target_properties(FooPipe PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED YES
     CXX_EXTENSIONS NO
 )
 
-install(TARGETS UPipe RUNTIME DESTINATION .)
-install(FILES manifest.json upipe.apparmor upipe.desktop
+install(TARGETS FooPipe RUNTIME DESTINATION .)
+install(FILES manifest.json foopipe.apparmor foopipe.desktop
     DESTINATION .
 )
-install(FILES assets/upipe.svg
+install(FILES assets/foopipe.svg
     DESTINATION assets
 )
 
 # Optional bundled extractor for Ubuntu Touch (the sandbox cannot run system programs).
 # Put the official standalone yt-dlp build in bundle/yt-dlp/ (executable named yt-dlp)
 # and the deno binary in bundle/deno; see BUILDING.md.
-set(UPIPE_BUNDLE_DIR "${CMAKE_SOURCE_DIR}/bundle" CACHE PATH "Directory with bundled yt-dlp and deno")
-if(EXISTS "${UPIPE_BUNDLE_DIR}/yt-dlp/yt-dlp")
-    install(DIRECTORY "${UPIPE_BUNDLE_DIR}/yt-dlp" DESTINATION . USE_SOURCE_PERMISSIONS)
+set(FOOPIPE_BUNDLE_DIR "${CMAKE_SOURCE_DIR}/bundle" CACHE PATH "Directory with bundled yt-dlp and deno")
+if(EXISTS "${FOOPIPE_BUNDLE_DIR}/yt-dlp/yt-dlp")
+    install(DIRECTORY "${FOOPIPE_BUNDLE_DIR}/yt-dlp" DESTINATION . USE_SOURCE_PERMISSIONS)
 endif()
-if(EXISTS "${UPIPE_BUNDLE_DIR}/deno")
-    install(PROGRAMS "${UPIPE_BUNDLE_DIR}/deno" DESTINATION .)
+if(EXISTS "${FOOPIPE_BUNDLE_DIR}/deno")
+    install(PROGRAMS "${FOOPIPE_BUNDLE_DIR}/deno" DESTINATION .)
 endif()
 
-set_target_properties(upipe_tests PROPERTIES
+set_target_properties(foopipe_tests PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED YES
     CXX_EXTENSIONS NO
 )
 
 enable_testing()
-add_test(NAME upipe_tests COMMAND upipe_tests)
+add_test(NAME foopipe_tests COMMAND foopipe_tests)
 add_test(NAME peertube_tests COMMAND peertube_tests)
 add_test(NAME bandcamp_tests COMMAND bandcamp_tests)
 add_test(NAME mediaccc_tests COMMAND mediaccc_tests)

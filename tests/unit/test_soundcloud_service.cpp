@@ -27,7 +27,7 @@ public:
     }
 };
 
-class UpipeCoreTests : public QObject
+class FoopipeCoreTests : public QObject
 {
     Q_OBJECT
 
@@ -38,7 +38,7 @@ private slots:
     void parseYtDlpSearchResults();
 };
 
-void UpipeCoreTests::registerAndLookup()
+void FoopipeCoreTests::registerAndLookup()
 {
     ServiceRegistry registry;
     StubService service;
@@ -49,9 +49,9 @@ void UpipeCoreTests::registerAndLookup()
     QCOMPARE(registry.serviceIds().size(), 1);
 }
 
-void UpipeCoreTests::fixtureJsonLoads()
+void FoopipeCoreTests::fixtureJsonLoads()
 {
-    const QString fixturePath = QStringLiteral(UPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/search_result_fixture.json");
+    const QString fixturePath = QStringLiteral(FooPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/search_result_fixture.json");
     QFile fixture(fixturePath);
     QVERIFY(fixture.exists());
     QVERIFY(fixture.open(QIODevice::ReadOnly));
@@ -65,9 +65,9 @@ void UpipeCoreTests::fixtureJsonLoads()
     QCOMPARE(object["type"].toString(), QStringLiteral("video"));
 }
 
-void UpipeCoreTests::parseTrackFixture()
+void FoopipeCoreTests::parseTrackFixture()
 {
-    const QString fixturePath = QStringLiteral(UPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/soundcloud_track_fixture.json");
+    const QString fixturePath = QStringLiteral(FooPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/soundcloud_track_fixture.json");
     QFile fixture(fixturePath);
     QVERIFY(fixture.exists());
     QVERIFY(fixture.open(QIODevice::ReadOnly));
@@ -84,7 +84,7 @@ void UpipeCoreTests::parseTrackFixture()
     QCOMPARE(video.durationSeconds, 210);
 }
 
-void UpipeCoreTests::parseYtDlpSearchResults()
+void FoopipeCoreTests::parseYtDlpSearchResults()
 {
     SoundCloudService service;
     QList<SearchResult> results;
@@ -97,5 +97,5 @@ void UpipeCoreTests::parseYtDlpSearchResults()
     QCOMPARE(results.first().url.toString(), QStringLiteral("https://soundcloud.com/test/popular-track"));
 }
 
-QTEST_MAIN(UpipeCoreTests)
+QTEST_MAIN(FoopipeCoreTests)
 #include "test_soundcloud_service.moc"

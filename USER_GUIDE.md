@@ -1,11 +1,11 @@
-# UPipe user guide
+# FooPipe user guide
 
-UPipe lets you search, watch, download and collect videos and music from
+FooPipe lets you search, watch, download and collect videos and music from
 YouTube, SoundCloud, PeerTube, Bandcamp and media.ccc.de on your Ubuntu
 Touch phone. It needs no Google account, shows no ads and keeps everything
 it remembers (history, playlists, downloads) on your phone.
 
-This guide was written for UPipe 0.1.24 on a Pixel 3a XL with Ubuntu Touch
+This guide was written for FooPipe 0.1.24 on a Pixel 3a XL with Ubuntu Touch
 24.04. Other phones look the same, apart from the screen size.
 
 <p align="center">
@@ -16,7 +16,7 @@ This guide was written for UPipe 0.1.24 on a Pixel 3a XL with Ubuntu Touch
 
 **Quick start**
 
-1. Open **UPipe** from the app drawer. The feed shows what's trending.
+1. Open **FooPipe** from the app drawer. The feed shows what's trending.
 2. Tap a video. A card at the bottom shows its title and length.
 3. Tap **▶ Play**. The stream takes about 15–20 seconds to start.
 
@@ -39,7 +39,7 @@ This guide was written for UPipe 0.1.24 on a Pixel 3a XL with Ubuntu Touch
 
 ### The feed
 
-UPipe opens on the **Feed** page. At the top you choose the **service**
+FooPipe opens on the **Feed** page. At the top you choose the **service**
 (YouTube, SoundCloud, PeerTube, Bandcamp, media.ccc.de). The colour of the
 app follows the service: red for YouTube, orange for SoundCloud, and so on.
 
@@ -80,7 +80,7 @@ Tap **▶ Play** on the card. The player opens and shows *Fetching the
 stream…* with the new video's title and thumbnail over the video area, so
 the previous video is out of sight until the new one starts. That usually
 takes **15–20 seconds** on a Pixel 3a XL, because the phone has to work out
-the real video address first. If you choose another video while one is loading, UPipe forgets the
+the real video address first. If you choose another video while one is loading, FooPipe forgets the
 first one and plays the one you chose last.
 
 ### Player controls
@@ -98,14 +98,14 @@ first one and plays the one you chose last.
 | **Autoplay** switch | Whether the next video starts by itself when one ends (see below). |
 
 **Volume:** use the phone's volume buttons. Ubuntu Touch doesn't let apps
-set their own volume, so UPipe has no volume slider.
+set their own volume, so FooPipe has no volume slider.
 
-While you wait, UPipe shows a little joke every few seconds. There are 42
+While you wait, FooPipe shows a little joke every few seconds. There are 42
 of them, in random order.
 
 ### Autoplay
 
-With **Autoplay on**, when a video ends UPipe plays the next one by itself:
+With **Autoplay on**, when a video ends FooPipe plays the next one by itself:
 
 - in a playlist, the next item;
 - otherwise, the next result in the feed list.
@@ -149,10 +149,10 @@ to **✓ Saved**.
   file and confirms with *✕ Download cancelled*.
 - **Saved files** lists everything you've downloaded, newest first. Tap
   **▶ Play** to watch a file without internet, or **Delete** to remove it
-  (UPipe asks first).
+  (FooPipe asks first).
 
-Downloads are stored in UPipe's own folder on the phone
-(`~/.local/share/upipe.abraham/Downloads`). Other apps can't see them yet.
+Downloads are stored in FooPipe's own folder on the phone
+(`~/.local/share/foopipe.half-refactored/Downloads`). Other apps can't see them yet.
 
 Some formats can't be downloaded as one file. This affects many SoundCloud
 tracks. The download dialog tells you when that's the case.
@@ -170,7 +170,7 @@ the top of the player while it plays. A list of your playlists opens:
 - type a name at the bottom and tap **+ Create** to make a new playlist with
   the video in it.
 
-If the video is already in that playlist, UPipe tells you and doesn't add
+If the video is already in that playlist, FooPipe tells you and doesn't add
 it twice. Downloaded files can't be added to playlists.
 
 ### Managing a playlist
@@ -184,7 +184,7 @@ empty playlist here. Tap a playlist to open it:
 | Tap an item | Plays the playlist from that item on. |
 | **▲ / ▼** | Moves the item up or down. |
 | **✕** | Removes the item from the playlist. |
-| **Delete** | Deletes the whole playlist (UPipe asks first). Downloaded files are kept. |
+| **Delete** | Deletes the whole playlist (FooPipe asks first). Downloaded files are kept. |
 | **‹ Playlists** | Back to the list of playlists. |
 
 ### Playing a playlist
@@ -212,7 +212,7 @@ it.
 
 - Tap an entry, or its **▶**, to play it again.
 - Tap **✕** to remove one entry.
-- Tap **Clear all** to remove the whole watch history (UPipe asks first).
+- Tap **Clear all** to remove the whole watch history (FooPipe asks first).
   Playlists and downloads are not affected.
 
 **Search history** lists your earlier searches.
@@ -220,7 +220,7 @@ it.
 - Tap one to search for it again.
 - **✕** removes one, **Clear all** removes them all.
 
-You can stop UPipe from keeping either history in [Settings](#6-settings).
+You can stop FooPipe from keeping either history in [Settings](#6-settings).
 
 ---
 
@@ -231,7 +231,7 @@ Open the settings with the round **S** button at the top right.
 | Setting | What it does |
 |---|---|
 | **Appearance** | Light, Dark or True Black (saves battery on OLED screens such as the Pixel 3a XL's). |
-| **Content → default service** | Which service is selected when UPipe starts. |
+| **Content → default service** | Which service is selected when FooPipe starts. |
 | **Autoplay next item** | Same as the **Autoplay** switch in the player. |
 | **Save watch history** | Turn off to stop recording what you watch. |
 | **Save search history** | Turn off to stop recording what you search. |
@@ -251,12 +251,12 @@ don't do anything yet.
   pausing are instant once it plays.
 - **No speed control.** Ubuntu Touch's player only plays at normal speed.
 - **No volume slider.** Use the volume buttons.
-- **YouTube changes often.** If videos stop playing for everyone, UPipe
+- **YouTube changes often.** If videos stop playing for everyone, FooPipe
   needs a newer built-in copy of yt-dlp, the tool that finds the video
   addresses. That comes with an app update.
 - **Subscriptions** can't be added from the app yet.
-- **Privacy:** UPipe talks directly to the services. History, playlists and
-  downloads stay on the phone and are removed when you uninstall UPipe.
+- **Privacy:** FooPipe talks directly to the services. History, playlists and
+  downloads stay on the phone and are removed when you uninstall FooPipe.
 
 ---
 
@@ -273,7 +273,7 @@ don't do anything yet.
 | SoundCloud download not possible | Many SoundCloud tracks are only offered as streaming playlists, which can't be saved as a file. |
 
 To find out which version you have, look at the name in the app drawer
-(for example *UPipe 0.1.24*) or open Settings.
+(for example *FooPipe 0.1.24*) or open Settings.
 
 To report a problem, open an issue on the project's GitHub page. Say which
-phone and UPipe version you use and what you tapped before it went wrong.
+phone and FooPipe version you use and what you tapped before it went wrong.

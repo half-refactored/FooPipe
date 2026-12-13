@@ -3,7 +3,7 @@ name: Build and publish release
 on:
   push:
     branches:
-      - ubutnu-touch
+      - main
     tags:
       - "v*"
   pull_request:
@@ -116,14 +116,14 @@ jobs:
           clickable build --arch "$TARGET_ARCH" --non-interactive --output "$PWD/dist/clickable"
           package_path="$(find "$PWD/dist/clickable" -maxdepth 1 -type f -name '*.click' -print -quit)"
           test -n "$package_path"
-          mv "$package_path" "$PWD/dist/UPipe-${TARGET_ARCH}.click"
-          test -s "dist/UPipe-${TARGET_ARCH}.click"
+          mv "$package_path" "$PWD/dist/FooPipe-${TARGET_ARCH}.click"
+          test -s "dist/FooPipe-${TARGET_ARCH}.click"
 
       - name: Upload package artifact
         uses: actions/upload-artifact@v4
         with:
           name: click-${{ matrix.arch }}
-          path: dist/UPipe-${{ matrix.arch }}.click
+          path: dist/FooPipe-${{ matrix.arch }}.click
           if-no-files-found: error
           retention-days: 7
 

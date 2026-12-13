@@ -36,14 +36,14 @@ int main(int argc, char* argv[])
     // QStandardPaths builds data/cache/config paths from organization + application
     // name. The Ubuntu Touch sandbox only allows writing to folders named after the
     // click package, so use the package name and no organization.
-    app.setApplicationName(QStringLiteral("upipe.abraham"));
-    app.setApplicationDisplayName(QStringLiteral("UPipe"));
+    app.setApplicationName(QStringLiteral("foopipe.half-refactored"));
+    app.setApplicationDisplayName(QStringLiteral("FooPipe"));
     app.setApplicationVersion(QStringLiteral("0.1.24"));
 
-    UPipeApplication upipeApplication;
+    FooPipeApplication foopipeApplication;
 
     QQmlApplicationEngine engine;
-    engine.rootContext()->setContextProperty(QStringLiteral("upipeApp"), &upipeApplication);
+    engine.rootContext()->setContextProperty(QStringLiteral("foopipeApp"), &foopipeApplication);
 
     const QUrl url(QStringLiteral("qrc:/ui/Main.qml"));
     QObject::connect(

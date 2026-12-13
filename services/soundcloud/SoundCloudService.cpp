@@ -140,7 +140,7 @@ bool SoundCloudService::parseSearch(const QByteArray& payload, QList<SearchResul
             ? object.value(QStringLiteral("webpage_url")).toString()
             : object.value(QStringLiteral("permalink_url")).toString());
         searchResult.thumbnailUrl = QUrl(ytDlpResults
-            ? upipe::parse::ytDlpThumbnail(object)
+            ? foopipe::parse::ytDlpThumbnail(object)
             : object.value(QStringLiteral("artwork_url")).toString());
         // yt-dlp gives seconds, the SoundCloud API milliseconds.
         searchResult.durationSeconds = ytDlpResults
