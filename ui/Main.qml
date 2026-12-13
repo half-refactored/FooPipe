@@ -14,6 +14,18 @@ ApplicationWindow {
     title: foopipeApp.appName + " " + foopipeApp.version
     color: pageBackground
 
+    // Responsive layout, mobile first. The phone layout is the base; wider
+    // windows (tablets, desktop, convergence) add to it. Widths in logical px.
+    //   compact   < 520        phones
+    //   medium    520 – 839    tablets in portrait, small windows
+    //   expanded  >= 840       tablets in landscape, desktop monitors
+    // See docs/TABLET_SUPPORT.md.
+    readonly property int compactMaxWidth: 520
+    readonly property int expandedMinWidth: 840
+    readonly property bool isCompact: width < compactMaxWidth
+    readonly property bool isExpanded: width >= expandedMinWidth
+    readonly property string layoutClass: isCompact ? "compact" : (isExpanded ? "expanded" : "medium")
+
     property string themeMode: foopipeApp.getSetting("theme", "light").toString()
     property bool isTrueBlack: themeMode === "true_black"
     property bool isDarkTheme: themeMode === "dark" || isTrueBlack
@@ -829,11 +841,11 @@ ApplicationWindow {
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: root.width < 520 ? 10 : 18
-                anchors.rightMargin: root.width < 520 ? 10 : 18
+                anchors.leftMargin: root.isCompact ? 10 : 18
+                anchors.rightMargin: root.isCompact ? 10 : 18
                 anchors.topMargin: 10
                 anchors.bottomMargin: 10
-                spacing: root.width < 520 ? 8 : 12
+                spacing: root.isCompact ? 8 : 12
 
                 RoundButton {
                     id: serviceButton
@@ -958,7 +970,7 @@ ApplicationWindow {
 
             Menu {
                 id: serviceMenu
-                x: appBar.width < 520 ? 8 : 18
+                x: root.isCompact ? 8 : 18
                 y: appBar.height - 4
                 width: Math.min(280, appBar.width - 16)
                 background: Rectangle {
@@ -1010,8 +1022,8 @@ ApplicationWindow {
 
                     ListView {
                         anchors.fill: parent
-                        anchors.leftMargin: root.width < 520 ? 12 : 24
-                        anchors.rightMargin: root.width < 520 ? 12 : 24
+                        anchors.leftMargin: root.isCompact ? 12 : 24
+                        anchors.rightMargin: root.isCompact ? 12 : 24
                         topMargin: 12
                         // Room for the floating Play / Download buttons.
                         bottomMargin: selectedResult !== null ? selectionCard.height + 20 : 12
@@ -1037,14 +1049,14 @@ ApplicationWindow {
 
                         delegate: ItemDelegate {
                             width: ListView.view.width
-                            height: root.width < 520 ? 92 : 80
+                            height: root.isCompact ? 92 : 80
                             onClicked: selectedResult = modelData
 
                             contentItem: RowLayout {
                                 spacing: 12
 
                                 Rectangle {
-                                    Layout.preferredWidth: root.width < 520 ? 74 : 96
+                                    Layout.preferredWidth: root.isCompact ? 74 : 96
                                     Layout.preferredHeight: 58
                                     radius: 8
                                     color: serviceAccentSoft
@@ -1118,7 +1130,7 @@ ApplicationWindow {
                                         Layout.fillWidth: true
                                         text: modelData.title
                                         color: primaryText
-                                        font.pixelSize: root.width < 520 ? 14 : 16
+                                        font.pixelSize: root.isCompact ? 14 : 16
                                         font.bold: true
                                         elide: Text.ElideRight
                                         wrapMode: Text.Wrap
@@ -1170,8 +1182,8 @@ ApplicationWindow {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottomMargin: 10
-                        anchors.leftMargin: root.width < 520 ? 8 : 20
-                        anchors.rightMargin: root.width < 520 ? 8 : 20
+                        anchors.leftMargin: root.isCompact ? 8 : 20
+                        anchors.rightMargin: root.isCompact ? 8 : 20
                         height: selectionColumn.implicitHeight + 20
                         radius: 14
                         visible: selectedResult !== null
@@ -1305,7 +1317,7 @@ ApplicationWindow {
                                     Layout.preferredWidth: 3
                                     implicitHeight: 50
                                     glyph: "\u25b6"
-                                    font.pixelSize: root.width < 520 ? 14 : 16
+                                    font.pixelSize: root.isCompact ? 14 : 16
                                     text: selectedIsLoaded ? "Open player"
                                         : (playerBusy ? "Play this instead" : "Play")
                                     onClicked: selectedIsLoaded ? activeView = 6 : playSelected()
@@ -1315,7 +1327,7 @@ ApplicationWindow {
                                     Layout.preferredWidth: 2
                                     implicitHeight: 50
                                     primary: false
-                                    font.pixelSize: root.width < 520 ? 14 : 16
+                                    font.pixelSize: root.isCompact ? 14 : 16
                                     glyph: selectedDownload && selectedDownload.state === "finished" ? "\u2713" : "\u2193"
                                     text: selectedDownload && selectedDownload.state === "finished" ? "Saved" : "Download"
                                     onClicked: downloadSelected()
@@ -1326,7 +1338,7 @@ ApplicationWindow {
                                     implicitHeight: 50
                                     primary: false
                                     visible: selectedResult !== null && !selectedResult.local
-                                    font.pixelSize: root.width < 520 ? 14 : 16
+                                    font.pixelSize: root.isCompact ? 14 : 16
                                     glyph: "+"
                                     text: "Playlist"
                                     onClicked: addSelectedToPlaylist()
@@ -1461,12 +1473,12 @@ ApplicationWindow {
                                         implicitWidth: 52
                                         implicitHeight: 44
                                         glyph: "\u25b6"
-                                        text: root.width < 520 ? "" : "Play"
+                                        text: root.isCompact ? "" : "Play"
                                         onClicked: playSavedFile(modelData)
                                     }
                                     Button {
                                         implicitWidth: 44
-                                        text: root.width < 520 ? "\u2715" : "Delete"
+                                        text: root.isCompact ? "\u2715" : "Delete"
                                         onClicked: {
                                             deleteDialog.file = modelData
                                             deleteDialog.open()
@@ -1884,7 +1896,7 @@ ApplicationWindow {
 
                         ColumnLayout {
                             id: settingsContent
-                            x: root.width < 520 ? 12 : 24
+                            x: root.isCompact ? 12 : 24
                             width: root.width < 568 ? root.width - 24 : Math.min(720, root.width - 48)
                             y: 16
                             spacing: 12
@@ -2050,7 +2062,7 @@ ApplicationWindow {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: playerFullScreen ? 0 : (root.width < 520 ? 12 : 24)
+                anchors.margins: playerFullScreen ? 0 : (root.isCompact ? 12 : 24)
                 spacing: playerFullScreen ? 0 : 10
 
                 RowLayout {
@@ -2379,7 +2391,7 @@ ApplicationWindow {
                         implicitHeight: 54
                         leftPadding: 4
                         rightPadding: 4
-                        font.pixelSize: root.width < 520 ? 15 : 16
+                        font.pixelSize: root.isCompact ? 15 : 16
                         glyph: mediaPlayer.playbackState === MediaPlayer.PlayingState ? "❚❚" : "▶"
                         text: mediaPlayer.playbackState === MediaPlayer.PlayingState ? "Pause" : "Play"
                         enabled: mediaPlayer.source.toString().length > 0
@@ -2403,11 +2415,11 @@ ApplicationWindow {
                         Layout.preferredWidth: 2
                         primary: false
                         font.pixelSize: 14
-                        Layout.maximumWidth: root.width < 520 ? 56 : 200
+                        Layout.maximumWidth: root.isCompact ? 56 : 200
                         leftPadding: 4
                         rightPadding: 4
                         glyph: "■"
-                        text: root.width < 520 ? "" : "Stop"
+                        text: root.isCompact ? "" : "Stop"
                         enabled: mediaPlayer.source.toString().length > 0 || foopipeApp.workInProgress
                         onClicked: {
                             userStopped = true
@@ -2496,7 +2508,7 @@ ApplicationWindow {
                     Text { text: "Volume"; color: secondaryText }
                     Slider {
                         id: volumeSlider
-                        Layout.preferredWidth: root.width < 520 ? 140 : 220
+                        Layout.preferredWidth: root.isCompact ? 140 : 220
                         from: 0
                         to: 1
                         stepSize: 0.05
@@ -2585,7 +2597,7 @@ ApplicationWindow {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: root.width < 520 ? 68 : 72
+            Layout.preferredHeight: root.isCompact ? 68 : 72
             visible: activeView !== 6
             color: surfaceBackground
 
@@ -2613,13 +2625,13 @@ ApplicationWindow {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: modelData.icon
-                                font.pixelSize: root.width < 520 ? 19 : 21
+                                font.pixelSize: root.isCompact ? 19 : 21
                                 color: activeView === index ? serviceAccent : secondaryText
                             }
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: modelData.label
-                                font.pixelSize: root.width < 520 ? 10 : 12
+                                font.pixelSize: root.isCompact ? 10 : 12
                                 color: activeView === index ? serviceAccent : secondaryText
                             }
                         }
