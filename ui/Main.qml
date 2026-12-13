@@ -2737,8 +2737,10 @@ ApplicationWindow {
         interval: 20000
         onTriggered: {
             const source = foopipeApp.playbackSource.toString()
+            // Ask the app whether it wants to play, not mediaPlayer: when
+            // media-hub hangs (#48) the player's own state is meaningless.
             if (userStopped || source.length === 0 || mediaPlayer.position > 0
-                    || mediaPlayer.playbackState !== MediaPlayer.PlayingState)
+                    || foopipeApp.playbackState !== 1)
                 return
             if (startRetries < 1) {
                 startRetries += 1
