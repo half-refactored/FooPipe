@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.25
+
+- UPipe is now FooPipe: new app ID `foopipe.half-refactored`, name and
+  icon. FooPipe installs as a new app next to UPipe; history, playlists and
+  downloads from UPipe are not carried over.
+- Based on UPipe 0.1.24 by Abraham (MIT).
+
 ## 0.1.24
 
 - Autoplay now really starts the next item: media-hub stops the player at

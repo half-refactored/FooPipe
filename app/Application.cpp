@@ -65,7 +65,7 @@ FooPipeApplication::~FooPipeApplication()
 FooPipeApplication::FooPipeApplication(QObject* parent)
     : QObject(parent)
     , m_appName(QStringLiteral("FooPipe"))
-    , m_version(QStringLiteral("0.1.24"))
+    , m_version(QStringLiteral("0.1.25"))
     , m_status(QStringLiteral("Ready"))
 {
     initializeServices();
