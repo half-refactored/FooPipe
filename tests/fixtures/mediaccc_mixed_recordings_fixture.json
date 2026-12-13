@@ -1,0 +1,14 @@
+{
+  "guid": "d9718a72-4c6f-4275-a0bc-f40e885df79f",
+  "title": "Mixed recordings talk",
+  "conference": "example-congress",
+  "length": 2400,
+  "recordings": [
+    {"mime_type": "audio/mpeg", "folder": "mp3", "width": 0, "height": 0, "size": 49, "url": "https://cdn.media.ccc.de/talk_mp3.mp3"},
+    {"mime_type": "audio/opus", "folder": "opus", "width": 0, "height": 0, "size": 38, "url": "https://cdn.media.ccc.de/talk_opus.opus"},
+    {"mime_type": "video/webm", "folder": "webm-hd", "width": 1920, "height": 1080, "size": 385, "url": "https://cdn.media.ccc.de/talk_webm-hd.webm"},
+    {"mime_type": "application/x-subrip", "folder": "subtitles", "width": 0, "height": 0, "size": 0, "url": "https://cdn.media.ccc.de/talk.srt"},
+    {"mime_type": "video/mp4", "folder": "h264-sd", "width": 720, "height": 576, "size": 122, "url": "https://cdn.media.ccc.de/talk_sd.mp4"},
+    {"mime_type": "video/mp4", "folder": "h264-hd", "width": 1920, "height": 1080, "size": 269, "url": "https://cdn.media.ccc.de/talk_hd.mp4"}
+  ]
+}

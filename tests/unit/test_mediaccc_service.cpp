@@ -10,6 +10,7 @@ class MediaCCCServiceTest : public QObject
 
 private slots:
     void parseVideoFixture();
+    void separatesAudioAndPrefersMp4Video();
     void parseSearchFixture();
     void parseRecentEventsResponse();
 };
@@ -30,6 +31,32 @@ void MediaCCCServiceTest::parseVideoFixture()
     QCOMPARE(video.author, QStringLiteral("23c3"));
     QVERIFY(!video.videoStreams.isEmpty());
     QCOMPARE(video.videoStreams.first().height, 720);
+    QVERIFY(video.videoStreams.first().hasAudio);
+}
+
+void MediaCCCServiceTest::separatesAudioAndPrefersMp4Video()
+{
+    QFile fixture(QStringLiteral(FooPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/mediaccc_mixed_recordings_fixture.json"));
+    QVERIFY(fixture.open(QIODevice::ReadOnly));
+
+    MediaCCCService service;
+    Video video;
+    QVERIFY(service.parseVideo(fixture.readAll(), video));
+
+    // MP3 and Opus are audio, the subtitle file is skipped.
+    QCOMPARE(video.videoStreams.size(), 3);
+    QCOMPARE(video.audioStreams.size(), 2);
+    for (const VideoStream& stream : video.videoStreams) {
+        QVERIFY(stream.mimeType.startsWith(QStringLiteral("video/")));
+        QVERIFY(stream.hasAudio);
+    }
+
+    // The player takes the first video with sound: HD MP4, not the MP3.
+    QCOMPARE(video.videoStreams.at(0).url, QStringLiteral("https://cdn.media.ccc.de/talk_hd.mp4"));
+    QCOMPARE(video.videoStreams.at(1).url, QStringLiteral("https://cdn.media.ccc.de/talk_sd.mp4"));
+    QCOMPARE(video.videoStreams.at(2).extension, QStringLiteral("webm"));
+    QCOMPARE(video.audioStreams.first().extension, QStringLiteral("mp3"));
+    QCOMPARE(video.durationSeconds, 2400);
 }
 
 void MediaCCCServiceTest::parseSearchFixture()
