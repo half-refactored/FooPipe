@@ -1,5 +1,7 @@
 #include "Application.h"
 
+#include "core/playback/StreamSelection.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -874,22 +876,10 @@ void FooPipeApplication::playMediaAsync(const QString& serviceId, const QString&
             emit extractedVideoChanged();
             emit workInProgressChanged();
 
-            QString sourceUrl;
-            const QVariantList videoStreams = video.value(QStringLiteral("videoStreams")).toList();
-            const QVariantList audioStreams = video.value(QStringLiteral("audioStreams")).toList();
-            for (const QVariant& streamValue : videoStreams) {
-                const QVariantMap stream = streamValue.toMap();
-                if (stream.value(QStringLiteral("hasAudio")).toBool()) {
-                    sourceUrl = stream.value(QStringLiteral("url")).toString();
-                    break;
-                }
-            }
-            if (sourceUrl.isEmpty() && !audioStreams.isEmpty()) {
-                sourceUrl = audioStreams.first().toMap().value(QStringLiteral("url")).toString();
-            }
-            if (sourceUrl.isEmpty() && !videoStreams.isEmpty()) {
-                sourceUrl = videoStreams.first().toMap().value(QStringLiteral("url")).toString();
-            }
+            const QString sourceUrl = foopipe::streams::choosePlaybackUrl(
+                video.value(QStringLiteral("videoStreams")).toList(),
+                video.value(QStringLiteral("audioStreams")).toList(),
+                getSetting(QStringLiteral("videoQuality"), foopipe::streams::defaultVideoQuality()).toString());
 
             if (!sourceUrl.isEmpty()) {
                 m_playbackEngine.setSource(sourceUrl);

@@ -1965,6 +1965,29 @@ ApplicationWindow {
                                         onToggled: setAutoplay(checked)
                                         contentItem: Text { text: parent.text; color: primaryText; leftPadding: parent.indicator.width + 8; verticalAlignment: Text.AlignVCenter }
                                     }
+                                    Text { text: "Video quality"; color: secondaryText }
+                                    ComboBox {
+                                        id: videoQualityBox
+                                        Layout.fillWidth: true
+                                        palette.text: primaryText
+                                        palette.button: surfaceBackground
+                                        palette.buttonText: primaryText
+                                        palette.base: surfaceBackground
+                                        palette.highlight: serviceAccent
+                                        background: Rectangle { radius: 6; color: surfaceBackground; border.color: isDarkTheme ? "#475569" : "#d7dfdb" }
+                                        // Stored values, see core/playback/StreamSelection.h.
+                                        readonly property var values: ["best", "1080", "720", "480", "low"]
+                                        model: ["Best available", "Up to 1080p", "Up to 720p", "Up to 480p", "Lowest (data saver)"]
+                                        Component.onCompleted: currentIndex = Math.max(0, values.indexOf(foopipeApp.getSetting("videoQuality", "720").toString()))
+                                        onActivated: setPreference("videoQuality", values[currentIndex])
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "For videos offered in several sizes, such as media.ccc talks. Applies from the next video."
+                                        color: secondaryText
+                                        font.pixelSize: 12
+                                        wrapMode: Text.WordWrap
+                                    }
                                     Switch {
                                         text: "Background playback"
                                         checked: foopipeApp.getSetting("backgroundPlayback", "false").toString() === "true"
