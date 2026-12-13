@@ -75,7 +75,13 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          version="${RELEASE_TAG#v}"
+          if [[ "$RELEASE_TAG" == v* ]]; then
+            version="${RELEASE_TAG#v}"
+          else
+            # Test build from a branch: keep the manifest's version and add
+            # the run number, so it installs over the release (e.g. 0.1.27.123).
+            version="$(jq -r .version manifest.json).${{ github.run_number }}"
+          fi
           jq --arg version "$version" '.version = $version' manifest.json > manifest.json.tmp
           mv manifest.json.tmp manifest.json
 
