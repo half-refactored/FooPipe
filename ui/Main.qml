@@ -2423,6 +2423,7 @@ ApplicationWindow {
                         enabled: mediaPlayer.source.toString().length > 0 || foopipeApp.workInProgress
                         onClicked: {
                             userStopped = true
+                            startWatchdog.stop()
                             foopipeApp.cancelPendingPlayback()
                             awaitingPlayback = false
                             foopipeApp.stopPlayback()
@@ -2650,6 +2651,38 @@ ApplicationWindow {
 
     }
 
+    // media-hub sometimes drops a new HTTP stream right after a switch
+    // (GST_STREAM_ERROR_FAILED in its log, e.g. on Next in a playlist): it
+    // resets its pipeline, never tells the app, and the player sits at 0:00
+    // showing the old picture. If a new source shows no progress, reload it
+    // once; if that fails too, stop and say so instead of looking stuck.
+    property int startRetries: 0
+
+    Timer {
+        id: startWatchdog
+        interval: 20000
+        onTriggered: {
+            const source = foopipeApp.playbackSource.toString()
+            if (userStopped || source.length === 0 || mediaPlayer.position > 0
+                    || mediaPlayer.playbackState !== MediaPlayer.PlayingState)
+                return
+            if (startRetries < 1) {
+                startRetries += 1
+                foopipeApp.status = "The stream did not start, trying again..."
+                sourceChangedAt = Date.now()
+                mediaPlayer.stop()
+                mediaPlayer.source = ""
+                mediaPlayer.source = source
+                mediaPlayer.play()
+                restart()
+            } else {
+                awaitingPlayback = false
+                foopipeApp.status = "Could not start this stream. Press Play to try again."
+                foopipeApp.stopPlayback()
+            }
+        }
+    }
+
     MediaPlayer {
         id: mediaPlayer
         autoPlay: false
@@ -2657,6 +2690,8 @@ ApplicationWindow {
         onPositionChanged: {
             if (position < 0 || (duration > 0 && position > duration))
                 return
+            if (position > 0)
+                startWatchdog.stop()
             if (pendingSeek >= 0) {
                 // Seek lands on a keyframe, possibly a few seconds early.
                 if (Math.abs(position - pendingSeek) > 5000)
@@ -2731,8 +2766,13 @@ ApplicationWindow {
         }
         function onPlaybackSourceChanged() {
             sourceChangedAt = Date.now()
+            startRetries = 0
             mediaPlayer.stop()
             mediaPlayer.source = foopipeApp.playbackSource
+            if (foopipeApp.playbackSource.toString().length > 0)
+                startWatchdog.restart()
+            else
+                startWatchdog.stop()
         }
         function onPlaybackStateChanged() {
             if (foopipeApp.playbackState === 1)
