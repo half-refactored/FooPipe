@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.29
+
+- After an automatic retry the status line returns to "Player ready"
+  instead of still saying "trying again" (#59).
+- **Tablets:** tested on the Lenovo Tab M10 (TB-X605). Video works from
+  Ubuntu Touch system build 708 on; older builds of that tablet can't play
+  video at all (#48) – use *Audio only* there. The phone layout is used on
+  tablets until the tablet layout (0.3.0).
+- Tested on three devices: Pixel 3a XL, OnePlus Nord N100, Lenovo Tab M10.
+- For developers: remote device testing over adb (`docs/DEVICE_TESTING.md`,
+  `scripts/devices/`).
+
 ## 0.1.28
 
 - Playlists: **Next** no longer gets stuck at 0:00. When a new stream
