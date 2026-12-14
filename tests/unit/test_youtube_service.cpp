@@ -14,6 +14,7 @@ private slots:
     void parsesFixtureVideo();
     void parsesMuxedFormatMetadata();
     void unknownAudioCodecCountsAsSound();
+    void decimalBitratesAreKept();
     void extractsArbitraryMediaUrl();
 };
 
@@ -95,6 +96,24 @@ void YouTubeServiceTest::unknownAudioCodecCountsAsSound()
     for (const VideoStream& stream : video.videoStreams) {
         QVERIFY(stream.hasAudio);
     }
+}
+
+void YouTubeServiceTest::decimalBitratesAreKept()
+{
+    // yt-dlp reports abr/tbr with decimals; toInt() on such a JSON double
+    // returned 0, so every stream looked equally good.
+    YouTubeService service;
+    Video video;
+    const QByteArray payload = R"({"id":"v","title":"V","formats":[
+        {"format_id":"139","ext":"m4a","url":"https://x/139","vcodec":"none","acodec":"mp4a.40.5","abr":48.776},
+        {"format_id":"140","ext":"m4a","url":"https://x/140","vcodec":"none","acodec":"mp4a.40.2","abr":129.477},
+        {"format_id":"18","ext":"mp4","url":"https://x/18","vcodec":"avc1","acodec":"mp4a.40.2","height":360,"tbr":512.9}]})";
+
+    QVERIFY(service.parseVideo(payload, video));
+    QCOMPARE(video.audioStreams.size(), 2);
+    QCOMPARE(video.audioStreams.at(0).bitrate, 49);
+    QCOMPARE(video.audioStreams.at(1).bitrate, 129);
+    QCOMPARE(video.videoStreams.first().bitrate, 513);
 }
 
 void YouTubeServiceTest::extractsArbitraryMediaUrl()

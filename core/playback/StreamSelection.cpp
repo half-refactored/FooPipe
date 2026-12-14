@@ -61,3 +61,33 @@ QString foopipe::streams::choosePlaybackUrl(const QVariantList& videoStreams,
     const int chosen = lowest || bestIndex < 0 ? smallestIndex : bestIndex;
     return candidates.at(chosen).value(QStringLiteral("url")).toString();
 }
+
+QString foopipe::streams::chooseAudioUrl(const QVariantList& audioStreams)
+{
+    auto score = [](const QVariantMap& stream) {
+        const QString protocol = stream.value(QStringLiteral("protocol")).toString();
+        const QString mime = stream.value(QStringLiteral("mimeType")).toString();
+        const QString extension = stream.value(QStringLiteral("extension")).toString();
+        int value = 0;
+        if (!protocol.startsWith(QStringLiteral("m3u8")) && !protocol.contains(QStringLiteral("dash")))
+            value += 2; // one file, not a playlist
+        if (mime == QStringLiteral("audio/mp4") || mime == QStringLiteral("audio/mpeg")
+            || extension == QStringLiteral("m4a") || extension == QStringLiteral("mp3"))
+            value += 1;
+        return value;
+    };
+
+    QVariantMap best;
+    for (const QVariant& value : audioStreams) {
+        const QVariantMap stream = value.toMap();
+        if (stream.value(QStringLiteral("url")).toString().isEmpty())
+            continue;
+        if (best.isEmpty()
+            || score(stream) > score(best)
+            || (score(stream) == score(best)
+                && stream.value(QStringLiteral("bitrate")).toInt() > best.value(QStringLiteral("bitrate")).toInt())) {
+            best = stream;
+        }
+    }
+    return best.value(QStringLiteral("url")).toString();
+}

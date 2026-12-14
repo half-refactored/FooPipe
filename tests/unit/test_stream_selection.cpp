@@ -3,6 +3,7 @@
 
 #include "core/playback/StreamSelection.h"
 
+using foopipe::streams::chooseAudioUrl;
 using foopipe::streams::choosePlaybackUrl;
 
 namespace
@@ -28,6 +29,8 @@ private slots:
     void tiesKeepServiceOrder();
     void ignoresVideoWithoutSound();
     void fallsBackToAudioThenFirstVideo();
+    void audioPrefersPlainAacOverPlaylistAndOpus();
+    void audioEmptyWithoutStreams();
 };
 
 void StreamSelectionTest::picksByQuality_data()
@@ -68,6 +71,34 @@ void StreamSelectionTest::fallsBackToAudioThenFirstVideo()
     QCOMPARE(choosePlaybackUrl(silent, {audio(QStringLiteral("talk.mp3"))}, QStringLiteral("720")), QStringLiteral("talk.mp3"));
     QCOMPARE(choosePlaybackUrl(silent, {}, QStringLiteral("720")), QStringLiteral("silent"));
     QCOMPARE(choosePlaybackUrl({}, {}, QStringLiteral("720")), QString());
+}
+
+namespace
+{
+QVariantMap audioStream(const QString& url, const QString& mime, const QString& protocol, int bitrate)
+{
+    return {{QStringLiteral("url"), url}, {QStringLiteral("mimeType"), mime},
+            {QStringLiteral("protocol"), protocol}, {QStringLiteral("bitrate"), bitrate}};
+}
+}
+
+void StreamSelectionTest::audioPrefersPlainAacOverPlaylistAndOpus()
+{
+    const QVariantList streams {
+        audioStream(QStringLiteral("hls.m3u8"), QStringLiteral("audio/mp4"), QStringLiteral("m3u8_native"), 256),
+        audioStream(QStringLiteral("opus.webm"), QStringLiteral("audio/webm"), QStringLiteral("https"), 160),
+        audioStream(QStringLiteral("aac-48.m4a"), QStringLiteral("audio/mp4"), QStringLiteral("https"), 48),
+        audioStream(QStringLiteral("aac-128.m4a"), QStringLiteral("audio/mp4"), QStringLiteral("https"), 128),
+    };
+    QCOMPARE(chooseAudioUrl(streams), QStringLiteral("aac-128.m4a"));
+}
+
+void StreamSelectionTest::audioEmptyWithoutStreams()
+{
+    QCOMPARE(chooseAudioUrl({}), QString());
+    // A playlist is still better than nothing.
+    const QVariantList onlyHls {audioStream(QStringLiteral("hls.m3u8"), QStringLiteral("audio/mp4"), QStringLiteral("m3u8_native"), 96)};
+    QCOMPARE(chooseAudioUrl(onlyHls), QStringLiteral("hls.m3u8"));
 }
 
 QTEST_MAIN(StreamSelectionTest)
