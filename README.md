@@ -22,7 +22,19 @@ FooPipe is a privacy-focused, native multi-service media streaming application f
 
 ## Current status
 
-FooPipe 0.1.28 runs on Ubuntu Touch 24.04 (tested on a Pixel 3a XL).
+FooPipe 0.1.29 runs on Ubuntu Touch 24.04 phones and tablets.
+
+### Tested devices
+
+| Device | Ubuntu Touch | Video | Notes |
+|---|---|---|---|
+| Google Pixel 3a XL | 24.04-1.x stable | ✅ | Reference phone |
+| OnePlus Nord N100 | 24.04-2.x daily | ✅ | Small screen (720 px wide) |
+| Lenovo Tab M10 (TB-X605) | 24.04-1.x daily | ✅ from system build **708** | Tablet; on older builds video makes the system's media service hang – update the system, or use *Settings › Player › Audio only* |
+
+On devices that can't play video, FooPipe offers to play the sound only.
+The phone layout is used on tablets for now; a tablet layout is planned
+(milestone 0.3.0).
 
 - **Find:** search YouTube, SoundCloud, PeerTube, Bandcamp and media.ccc.de,
   with "More results" at the end of the list.

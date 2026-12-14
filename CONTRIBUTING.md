@@ -48,5 +48,6 @@ A hotfix is released the same way from `main`, then merged back into `dev`.
 
 - `scripts/setup-dev-env.sh` installs CMake, the compiler and Qt 5 on an
   Ubuntu/Debian PC (`--clickable` adds Clickable).
+- `docs/DEVICE_TESTING.md` and `scripts/devices/`: drive the reference phones and the tablet remotely over adb (tap, swipe, screenshots, media-hub log).
 - `scripts/install-on-phone.sh [version]` installs a released click on a phone
   connected over USB with developer mode on.
