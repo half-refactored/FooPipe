@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.28
+
+- Playlists: **Next** no longer gets stuck at 0:00. When a new stream
+  doesn't start (media-hub sometimes drops it), FooPipe reloads it once
+  and otherwise says so instead of looking frozen (#43, #49).
+- When a video doesn't start, the player offers **Play audio only** and
+  **Always audio only**. New setting: Settings › Player › *Audio only
+  (no video)* – for devices that can't play video, such as the Lenovo
+  Tab M10 on Ubuntu Touch 24.04 (#48).
+- YouTube audio now picks the better-quality stream (bitrates with
+  decimals were read as 0).
+
 ## 0.1.27
 
 - media.ccc talks now really play as video with sound. 0.1.26 still
