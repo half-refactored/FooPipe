@@ -2772,8 +2772,13 @@ ApplicationWindow {
         onPositionChanged: {
             if (position < 0 || (duration > 0 && position > duration))
                 return
-            if (position > 0)
+            if (position > 0 && startWatchdog.running) {
                 startWatchdog.stop()
+                // The retry worked: replace "trying again..." with the
+                // normal status.
+                if (startRetries > 0)
+                    foopipeApp.status = "Player ready"
+            }
             if (pendingSeek >= 0) {
                 // Seek lands on a keyframe, possibly a few seconds early.
                 if (Math.abs(position - pendingSeek) > 5000)
