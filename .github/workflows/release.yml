@@ -44,7 +44,9 @@ jobs:
   build-click:
     name: Build Click package (${{ matrix.arch }})
     needs: test
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Tags build the release; a manual run builds test clicks from any branch
+    # (downloadable as workflow artifacts, nothing is published).
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -73,7 +75,13 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          version="${RELEASE_TAG#v}"
+          if [[ "$RELEASE_TAG" == v* ]]; then
+            version="${RELEASE_TAG#v}"
+          else
+            # Test build from a branch: keep the manifest's version and add
+            # the run number, so it installs over the release (e.g. 0.1.27.123).
+            version="$(jq -r .version manifest.json).${{ github.run_number }}"
+          fi
           jq --arg version "$version" '.version = $version' manifest.json > manifest.json.tmp
           mv manifest.json.tmp manifest.json
 

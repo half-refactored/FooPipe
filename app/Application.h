@@ -101,6 +101,8 @@ public:
     Q_INVOKABLE void extractVideoAsync(const QString& serviceId, const QString& mediaId, const QString& mediaUrl = QString());
     Q_INVOKABLE void playMediaAsync(const QString& serviceId, const QString& mediaId, const QString& mediaUrl = QString());
     Q_INVOKABLE void resumePlayback();
+    // Plays the extracted media's audio stream instead of the video.
+    Q_INVOKABLE bool playAudioOnly();
     Q_INVOKABLE bool downloadUrl(const QString& url, const QString& fileName);
     int pendingDownloadCount() const;
     QVariantList downloadTasks() const;

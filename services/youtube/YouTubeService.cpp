@@ -148,7 +148,7 @@ bool YouTubeService::parseVideo(const QByteArray& payload, Video& video) const
             stream.extension = extension;
             stream.url = url;
             stream.protocol = protocol;
-            stream.bitrate = format.value(QStringLiteral("abr")).toInt();
+            stream.bitrate = qRound(format.value(QStringLiteral("abr")).toDouble());
             stream.sizeBytes = sizeBytes;
             stream.sizeIsApproximate = sizeIsApproximate;
             stream.durationSeconds = video.durationSeconds;
@@ -168,7 +168,7 @@ bool YouTubeService::parseVideo(const QByteArray& payload, Video& video) const
             stream.width = format.value(QStringLiteral("width")).toInt();
             stream.height = format.value(QStringLiteral("height")).toInt();
             stream.fps = format.value(QStringLiteral("fps")).toInt();
-            stream.bitrate = format.value(QStringLiteral("tbr")).toInt();
+            stream.bitrate = qRound(format.value(QStringLiteral("tbr")).toDouble());
             stream.sizeBytes = sizeBytes;
             stream.sizeIsApproximate = sizeIsApproximate;
             // yt-dlp writes "none" for a stream without sound (YouTube's

@@ -67,7 +67,7 @@ FooPipeApplication::~FooPipeApplication()
 FooPipeApplication::FooPipeApplication(QObject* parent)
     : QObject(parent)
     , m_appName(QStringLiteral("FooPipe"))
-    , m_version(QStringLiteral("0.1.27"))
+    , m_version(QStringLiteral("0.1.28"))
     , m_status(QStringLiteral("Ready"))
 {
     initializeServices();
@@ -876,10 +876,18 @@ void FooPipeApplication::playMediaAsync(const QString& serviceId, const QString&
             emit extractedVideoChanged();
             emit workInProgressChanged();
 
-            const QString sourceUrl = foopipe::streams::choosePlaybackUrl(
-                video.value(QStringLiteral("videoStreams")).toList(),
-                video.value(QStringLiteral("audioStreams")).toList(),
-                getSetting(QStringLiteral("videoQuality"), foopipe::streams::defaultVideoQuality()).toString());
+            // "Audio only" (Settings, or offered when video doesn't work on a
+            // device): play the audio stream and never touch the video decoder.
+            const bool audioOnly = getSetting(QStringLiteral("audioOnly"), QStringLiteral("false")).toString() == QStringLiteral("true");
+            QString sourceUrl = audioOnly
+                ? foopipe::streams::chooseAudioUrl(video.value(QStringLiteral("audioStreams")).toList())
+                : QString();
+            if (sourceUrl.isEmpty()) {
+                sourceUrl = foopipe::streams::choosePlaybackUrl(
+                    video.value(QStringLiteral("videoStreams")).toList(),
+                    video.value(QStringLiteral("audioStreams")).toList(),
+                    getSetting(QStringLiteral("videoQuality"), foopipe::streams::defaultVideoQuality()).toString());
+            }
 
             if (!sourceUrl.isEmpty()) {
                 m_playbackEngine.setSource(sourceUrl);
@@ -903,6 +911,25 @@ void FooPipeApplication::playMediaAsync(const QString& serviceId, const QString&
             emit statusChanged();
         }, Qt::QueuedConnection);
     }).detach();
+}
+
+bool FooPipeApplication::playAudioOnly()
+{
+    const QString url = foopipe::streams::chooseAudioUrl(
+        m_extractedVideo.value(QStringLiteral("audioStreams")).toList());
+    if (url.isEmpty()) {
+        m_status = QStringLiteral("This media has no separate audio stream");
+        emit statusChanged();
+        return false;
+    }
+    m_playbackEngine.stop();
+    m_playbackEngine.setSource(url);
+    m_playbackEngine.play();
+    emit playbackSourceChanged();
+    emit playbackStateChanged();
+    m_status = QStringLiteral("Playing audio only");
+    emit statusChanged();
+    return true;
 }
 
 void FooPipeApplication::resumePlayback()

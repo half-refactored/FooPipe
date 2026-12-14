@@ -138,7 +138,7 @@ Ubuntu Touch 24.04 has no `pkcon`. Install through the click service:
 
 ```bash
 busctl --system call com.lomiri.click /com/lomiri/click \
-  com.lomiri.click Install s /home/phablet/foopipe.half-refactored_0.1.27_arm64.click
+  com.lomiri.click Install s /home/phablet/foopipe.half-refactored_0.1.28_arm64.click
 ```
 
 - **Bump the version for every install** (`manifest.json`, `foopipe.desktop`
