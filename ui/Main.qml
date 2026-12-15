@@ -361,6 +361,17 @@ ApplicationWindow {
 
     // Describes the stream that is actually playing (the one the app chose by
     // quality or "Audio only"), not simply the first one in the list (#9).
+    // True if `source` plays `streamUrl`: the same address, or the same media.ccc
+    // file on the mirror the CDN redirect was resolved to (#58).
+    function isPlayingStream(source, streamUrl) {
+        if (!streamUrl)
+            return false
+        if (source === streamUrl)
+            return true
+        const events = streamUrl.indexOf("/events/")
+        return events > 0 && source.endsWith(streamUrl.substring(events))
+    }
+
     function playbackDetails() {
         const source = foopipeApp.playbackSource.toString()
         const videoStreams = foopipeApp.extractedVideo.videoStreams || []
@@ -368,7 +379,7 @@ ApplicationWindow {
         const details = []
         for (let i = 0; i < videoStreams.length; ++i) {
             const stream = videoStreams[i]
-            if (stream.url !== source)
+            if (!isPlayingStream(source, stream.url))
                 continue
             if (stream.width > 0 && stream.height > 0)
                 details.push(stream.width + "x" + stream.height)
@@ -384,7 +395,7 @@ ApplicationWindow {
         }
         for (let j = 0; j < audioStreams.length; ++j) {
             const audio = audioStreams[j]
-            if (audio.url !== source)
+            if (!isPlayingStream(source, audio.url))
                 continue
             details.push("Audio only")
             if (audio.codec)
