@@ -1328,11 +1328,17 @@ ApplicationWindow {
                                 MouseArea { anchors.fill: parent; onClicked: activeView = 1 }
                             }
 
-                            RowLayout {
+                            // Phones: Play across the full width, Download and
+                            // Playlist below, so no label is cut off (#45).
+                            // Wider windows: all three in one row.
+                            GridLayout {
                                 Layout.fillWidth: true
-                                spacing: 10
+                                columns: root.isCompact ? 2 : 3
+                                columnSpacing: 10
+                                rowSpacing: 10
                                 AccentButton {
                                     Layout.fillWidth: true
+                                    Layout.columnSpan: root.isCompact ? 2 : 1
                                     Layout.preferredWidth: 3
                                     implicitHeight: 50
                                     glyph: "\u25b6"
@@ -2474,13 +2480,15 @@ ApplicationWindow {
 
                         Text {
                             Layout.fillWidth: true
-                            text: "The video did not start. Some devices can't play video, but the sound may still work."
+                            text: "The video did not start. Play the sound instead?"
                             color: primaryText
                             wrapMode: Text.WordWrap
                         }
-                        RowLayout {
+                        GridLayout {
                             Layout.fillWidth: true
-                            spacing: 8
+                            columns: root.isCompact ? 1 : 2
+                            columnSpacing: 8
+                            rowSpacing: 8
                             AccentButton {
                                 Layout.fillWidth: true
                                 glyph: "\u266b"
