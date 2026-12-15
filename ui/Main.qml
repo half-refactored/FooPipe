@@ -359,12 +359,17 @@ ApplicationWindow {
         return (hours > 0 ? hours + ":" : "") + paddedMinutes + ":" + (seconds < 10 ? "0" : "") + seconds
     }
 
+    // Describes the stream that is actually playing (the one the app chose by
+    // quality or "Audio only"), not simply the first one in the list (#9).
     function playbackDetails() {
+        const source = foopipeApp.playbackSource.toString()
         const videoStreams = foopipeApp.extractedVideo.videoStreams || []
         const audioStreams = foopipeApp.extractedVideo.audioStreams || []
         const details = []
-        if (videoStreams.length > 0) {
-            const stream = videoStreams[0]
+        for (let i = 0; i < videoStreams.length; ++i) {
+            const stream = videoStreams[i]
+            if (stream.url !== source)
+                continue
             if (stream.width > 0 && stream.height > 0)
                 details.push(stream.width + "x" + stream.height)
             else if (stream.height > 0)
@@ -373,10 +378,22 @@ ApplicationWindow {
                 details.push(stream.videoCodec)
             if (stream.fps > 0)
                 details.push(stream.fps + " fps")
+            if (stream.audioCodec && stream.audioCodec !== "none")
+                details.push(stream.audioCodec)
+            return details.length > 0 ? details.join(" \u00b7 ") : "Video stream"
         }
-        if (audioStreams.length > 0 && audioStreams[0].codec)
-            details.push(audioStreams[0].codec)
-        return details.length > 0 ? details.join(" · ") : "Media stream"
+        for (let j = 0; j < audioStreams.length; ++j) {
+            const audio = audioStreams[j]
+            if (audio.url !== source)
+                continue
+            details.push("Audio only")
+            if (audio.codec)
+                details.push(audio.codec)
+            if (audio.bitrate > 0)
+                details.push(audio.bitrate + " kbit/s")
+            return details.join(" \u00b7 ")
+        }
+        return "Media stream"
     }
 
     // Ubuntu Touch's media plugin can always seek but never emits
