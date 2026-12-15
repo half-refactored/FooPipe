@@ -56,6 +56,8 @@ nothing more, the button says **No more results**.
 
 ### Choosing a video
 
+<img src="docs/screenshots/selected.png" width="200" align="right" alt="Selected talk with its card: Play, Download, Playlist">
+
 Tap a result to select it. The selected result gets a thick coloured border,
 and a **card** appears at the bottom of the screen with:
 
@@ -64,6 +66,9 @@ and a **card** appears at the bottom of the screen with:
   (for example *▶ Playing 1:23 / 12:09*),
 - whether it has been downloaded or is downloading,
 - the buttons **▶ Play**, **↓ Download** and **+ Playlist**.
+
+On phones **▶ Play** takes the whole first row and the other two share the
+second; on tablets and wide windows all three sit in one row.
 
 So you always see which video a button acts on.
 
