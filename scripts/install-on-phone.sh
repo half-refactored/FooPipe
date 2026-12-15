@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Install a FooPipe release click on an Ubuntu Touch phone over USB (adb).
-# Usage: bash scripts/install-on-phone.sh [version]   e.g. 0.1.29 (default)
+# Usage: bash scripts/install-on-phone.sh [version]   e.g. 0.1.30 (default)
 set -euo pipefail
 
-VERSION="${1:-0.1.29}"
+VERSION="${1:-0.1.30}"
 ARCH="${ARCH:-arm64}"
 FILE="FooPipe-${ARCH}.click"
 URL="https://github.com/half-refactored/FooPipe/releases/download/v${VERSION}/${FILE}"

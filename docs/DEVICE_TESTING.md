@@ -45,7 +45,7 @@ opposite of the Pixel; `n100ctl.py` already accounts for that.
 ## Install and start
 
 ```bash
-ANDROID_SERIAL=<serial> bash scripts/install-on-phone.sh 0.1.29
+ANDROID_SERIAL=<serial> bash scripts/install-on-phone.sh 0.1.30
 adb -s <serial> shell 'export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/32011/bus; gdbus call --session --dest com.lomiri.URLDispatcher --object-path /com/lomiri/URLDispatcher --method com.lomiri.URLDispatcher.DispatchURL "appid://foopipe.half-refactored/foopipe/current-user-version" ""'
 ```
 
