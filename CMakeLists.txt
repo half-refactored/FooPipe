@@ -13,6 +13,7 @@ find_package(Threads REQUIRED)
 
 add_library(foopipe_core STATIC
     core/networking/HttpClient.cpp
+    core/networking/MirrorResolver.cpp
     core/extraction/ParsingUtils.cpp
     core/extraction/ServiceRegistry.cpp
     core/extraction/YtDlpRunner.cpp
@@ -81,6 +82,21 @@ add_executable(bandcamp_tests
 
 add_executable(mediaccc_tests
     tests/unit/test_mediaccc_service.cpp
+)
+
+add_executable(mirror_resolver_tests
+    tests/unit/test_mirror_resolver.cpp
+)
+
+target_include_directories(mirror_resolver_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}
+)
+
+target_link_libraries(mirror_resolver_tests PRIVATE
+    foopipe_core
+    Qt5::Core
+    Qt5::Network
+    Qt5::Test
 )
 
 add_executable(stream_selection_tests
@@ -254,6 +270,7 @@ add_test(NAME peertube_tests COMMAND peertube_tests)
 add_test(NAME bandcamp_tests COMMAND bandcamp_tests)
 add_test(NAME mediaccc_tests COMMAND mediaccc_tests)
 add_test(NAME stream_selection_tests COMMAND stream_selection_tests)
+add_test(NAME mirror_resolver_tests COMMAND mirror_resolver_tests)
 add_test(NAME playback_download_tests COMMAND playback_download_tests)
 add_test(NAME database_tests COMMAND database_tests)
 add_test(NAME youtube_tests COMMAND youtube_tests)
