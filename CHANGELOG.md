@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.30
+
+- **media.ccc talks start reliably again.** Their CDN sends every request
+  to a random mirror, and when that mirror was down the video didn't start.
+  FooPipe now checks the mirror first and asks for another one if needed
+  ("Finding a working mirror…") (#58).
+- The info line under the seek bar describes the stream that is actually
+  playing (resolution, codecs, or "Audio only") instead of the first one in
+  the list (#9).
+- Phones: no more cut-off buttons. On the selection card **Play** takes the
+  whole first row, Download and Playlist share the second; the "Play audio
+  only" offer stacks its buttons and uses a neutral text (#45).
+- New screenshots in the README and user guide.
+
 ## 0.1.29
 
 - After an automatic retry the status line returns to "Player ready"

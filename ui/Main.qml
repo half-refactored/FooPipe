@@ -359,12 +359,28 @@ ApplicationWindow {
         return (hours > 0 ? hours + ":" : "") + paddedMinutes + ":" + (seconds < 10 ? "0" : "") + seconds
     }
 
+    // Describes the stream that is actually playing (the one the app chose by
+    // quality or "Audio only"), not simply the first one in the list (#9).
+    // True if `source` plays `streamUrl`: the same address, or the same media.ccc
+    // file on the mirror the CDN redirect was resolved to (#58).
+    function isPlayingStream(source, streamUrl) {
+        if (!streamUrl)
+            return false
+        if (source === streamUrl)
+            return true
+        const events = streamUrl.indexOf("/events/")
+        return events > 0 && source.endsWith(streamUrl.substring(events))
+    }
+
     function playbackDetails() {
+        const source = foopipeApp.playbackSource.toString()
         const videoStreams = foopipeApp.extractedVideo.videoStreams || []
         const audioStreams = foopipeApp.extractedVideo.audioStreams || []
         const details = []
-        if (videoStreams.length > 0) {
-            const stream = videoStreams[0]
+        for (let i = 0; i < videoStreams.length; ++i) {
+            const stream = videoStreams[i]
+            if (!isPlayingStream(source, stream.url))
+                continue
             if (stream.width > 0 && stream.height > 0)
                 details.push(stream.width + "x" + stream.height)
             else if (stream.height > 0)
@@ -373,10 +389,22 @@ ApplicationWindow {
                 details.push(stream.videoCodec)
             if (stream.fps > 0)
                 details.push(stream.fps + " fps")
+            if (stream.audioCodec && stream.audioCodec !== "none")
+                details.push(stream.audioCodec)
+            return details.length > 0 ? details.join(" \u00b7 ") : "Video stream"
         }
-        if (audioStreams.length > 0 && audioStreams[0].codec)
-            details.push(audioStreams[0].codec)
-        return details.length > 0 ? details.join(" · ") : "Media stream"
+        for (let j = 0; j < audioStreams.length; ++j) {
+            const audio = audioStreams[j]
+            if (!isPlayingStream(source, audio.url))
+                continue
+            details.push("Audio only")
+            if (audio.codec)
+                details.push(audio.codec)
+            if (audio.bitrate > 0)
+                details.push(audio.bitrate + " kbit/s")
+            return details.join(" \u00b7 ")
+        }
+        return "Media stream"
     }
 
     // Ubuntu Touch's media plugin can always seek but never emits
@@ -1311,11 +1339,17 @@ ApplicationWindow {
                                 MouseArea { anchors.fill: parent; onClicked: activeView = 1 }
                             }
 
-                            RowLayout {
+                            // Phones: Play across the full width, Download and
+                            // Playlist below, so no label is cut off (#45).
+                            // Wider windows: all three in one row.
+                            GridLayout {
                                 Layout.fillWidth: true
-                                spacing: 10
+                                columns: root.isCompact ? 2 : 3
+                                columnSpacing: 10
+                                rowSpacing: 10
                                 AccentButton {
                                     Layout.fillWidth: true
+                                    Layout.columnSpan: root.isCompact ? 2 : 1
                                     Layout.preferredWidth: 3
                                     implicitHeight: 50
                                     glyph: "\u25b6"
@@ -2457,13 +2491,15 @@ ApplicationWindow {
 
                         Text {
                             Layout.fillWidth: true
-                            text: "The video did not start. Some devices can't play video, but the sound may still work."
+                            text: "The video did not start. Play the sound instead?"
                             color: primaryText
                             wrapMode: Text.WordWrap
                         }
-                        RowLayout {
+                        GridLayout {
                             Layout.fillWidth: true
-                            spacing: 8
+                            columns: root.isCompact ? 1 : 2
+                            columnSpacing: 8
+                            rowSpacing: 8
                             AccentButton {
                                 Layout.fillWidth: true
                                 glyph: "\u266b"

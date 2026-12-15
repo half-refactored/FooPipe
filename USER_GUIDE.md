@@ -5,7 +5,7 @@ YouTube, SoundCloud, PeerTube, Bandcamp and media.ccc.de on your Ubuntu
 Touch phone. It needs no Google account, shows no ads and keeps everything
 it remembers (history, playlists, downloads) on your phone.
 
-This guide was written for FooPipe 0.1.29 on a Pixel 3a XL with Ubuntu Touch
+This guide was written for FooPipe 0.1.30 on a Pixel 3a XL with Ubuntu Touch
 24.04. Other phones look the same, apart from the screen size.
 
 <p align="center">
@@ -56,6 +56,8 @@ nothing more, the button says **No more results**.
 
 ### Choosing a video
 
+<img src="docs/screenshots/selected.png" width="200" align="right" alt="Selected talk with its card: Play, Download, Playlist">
+
 Tap a result to select it. The selected result gets a thick coloured border,
 and a **card** appears at the bottom of the screen with:
 
@@ -64,6 +66,9 @@ and a **card** appears at the bottom of the screen with:
   (for example *▶ Playing 1:23 / 12:09*),
 - whether it has been downloaded or is downloading,
 - the buttons **▶ Play**, **↓ Download** and **+ Playlist**.
+
+On phones **▶ Play** takes the whole first row and the other two share the
+second; on tablets and wide windows all three sit in one row.
 
 So you always see which video a button acts on.
 
@@ -273,7 +278,7 @@ don't do anything yet.
 | SoundCloud download not possible | Many SoundCloud tracks are only offered as streaming playlists, which can't be saved as a file. |
 
 To find out which version you have, look at the name in the app drawer
-(for example *FooPipe 0.1.29*) or open Settings.
+(for example *FooPipe 0.1.30*) or open Settings.
 
 To report a problem, open an issue on the project's GitHub page. Say which
 phone and FooPipe version you use and what you tapped before it went wrong.

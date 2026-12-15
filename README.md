@@ -22,7 +22,7 @@ FooPipe is a privacy-focused, native multi-service media streaming application f
 
 ## Current status
 
-FooPipe 0.1.29 runs on Ubuntu Touch 24.04 phones and tablets.
+FooPipe 0.1.30 runs on Ubuntu Touch 24.04 phones and tablets.
 
 ### Tested devices
 
@@ -53,11 +53,13 @@ See the [user guide](USER_GUIDE.md) for details and limitations.
 
 Taken on a Pixel 3a XL with Ubuntu Touch 24.04.
 
-| Feed | More results | Player |
+| Feed | Selected | Player |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/feed.png" width="240" alt="Feed with YouTube search results, durations on the thumbnails"> | <img src="docs/screenshots/more-results.png" width="240" alt="Loading more results with a random waiting message"> | <img src="docs/screenshots/player.png" width="240" alt="Player with seek bar, controls, playlist and download buttons, autoplay and up next"> |
-| **Playlist** | **Downloads** | **Library** |
-| <img src="docs/screenshots/playlist.png" width="240" alt="Open playlist with Play all and up, down and remove buttons"> | <img src="docs/screenshots/downloads.png" width="240" alt="Saved files with Play and Delete"> | <img src="docs/screenshots/library.png" width="240" alt="Watch and search history with play, remove and clear all"> |
+| <img src="docs/screenshots/feed.png" width="240" alt="media.ccc.de feed with recent talks and their conferences"> | <img src="docs/screenshots/selected.png" width="240" alt="Selected talk: Play across the card, Download and Playlist below"> | <img src="docs/screenshots/player.png" width="240" alt="Player with video, seek bar, the playing stream's resolution and codecs, Playlist and Download buttons, autoplay and up next"> |
+| **More results** | **Playlist** | **Downloads** |
+| <img src="docs/screenshots/more-results.png" width="240" alt="End of the feed with the More results button"> | <img src="docs/screenshots/playlist.png" width="240" alt="Open playlist with Play all and up, down and remove buttons"> | <img src="docs/screenshots/downloads.png" width="240" alt="Saved files with Play and Delete"> |
+| **Library** | | |
+| <img src="docs/screenshots/library.png" width="240" alt="Watch and search history with play, remove and clear all"> | | |
 
 ## Install
 

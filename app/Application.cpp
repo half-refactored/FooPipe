@@ -1,5 +1,6 @@
 #include "Application.h"
 
+#include "core/networking/MirrorResolver.h"
 #include "core/playback/StreamSelection.h"
 
 #include <QDir>
@@ -67,7 +68,7 @@ FooPipeApplication::~FooPipeApplication()
 FooPipeApplication::FooPipeApplication(QObject* parent)
     : QObject(parent)
     , m_appName(QStringLiteral("FooPipe"))
-    , m_version(QStringLiteral("0.1.29"))
+    , m_version(QStringLiteral("0.1.30"))
     , m_status(QStringLiteral("Ready"))
 {
     initializeServices();
@@ -889,28 +890,54 @@ void FooPipeApplication::playMediaAsync(const QString& serviceId, const QString&
                     getSetting(QStringLiteral("videoQuality"), foopipe::streams::defaultVideoQuality()).toString());
             }
 
-            if (!sourceUrl.isEmpty()) {
-                m_playbackEngine.setSource(sourceUrl);
-                m_playbackEngine.play();
-                if (getSetting(QStringLiteral("saveWatchHistory"), QStringLiteral("true")).toString() == QStringLiteral("true")) {
-                    saveWatchPosition(serviceId, mediaId, video.value(QStringLiteral("title")).toString(), 0);
-                    m_database.saveWatchDetails(serviceId, mediaId, mediaUrl,
-                        video.value(QStringLiteral("author")).toString(),
-                        video.value(QStringLiteral("thumbnailUrl")).toString(),
-                        video.value(QStringLiteral("durationSeconds")).toInt());
-                    emit watchHistoryChanged();
-                }
-                emit playbackSourceChanged();
-                emit playbackStateChanged();
+            // media.ccc's CDN redirects to a random mirror that sometimes
+            // doesn't answer (#58): check it first, off the GUI thread.
+            if (foopipe::net::needsMirrorCheck(sourceUrl)) {
+                m_workInProgress = true;
+                emit workInProgressChanged();
+                m_status = QStringLiteral("Finding a working mirror...");
+                emit statusChanged();
+                std::thread([this, sourceUrl, video, serviceId, mediaId, mediaUrl, request]() {
+                    const QString resolved = foopipe::net::resolveWorkingMirror(sourceUrl);
+                    QMetaObject::invokeMethod(this, [this, resolved, video, serviceId, mediaId, mediaUrl, request]() {
+                        if (request != m_playRequestId) {
+                            return;
+                        }
+                        m_workInProgress = false;
+                        emit workInProgressChanged();
+                        beginPlayback(resolved, video, serviceId, mediaId, mediaUrl);
+                    }, Qt::QueuedConnection);
+                }).detach();
+                return;
             }
-            m_status = sourceUrl.isEmpty()
-                ? (video.value(QStringLiteral("error")).toString().isEmpty()
-                    ? QStringLiteral("No playable stream found")
-                    : video.value(QStringLiteral("error")).toString())
-                : QStringLiteral("Player ready");
-            emit statusChanged();
+            beginPlayback(sourceUrl, video, serviceId, mediaId, mediaUrl);
         }, Qt::QueuedConnection);
     }).detach();
+}
+
+void FooPipeApplication::beginPlayback(const QString& sourceUrl, const QVariantMap& video,
+    const QString& serviceId, const QString& mediaId, const QString& mediaUrl)
+{
+    if (!sourceUrl.isEmpty()) {
+        m_playbackEngine.setSource(sourceUrl);
+        m_playbackEngine.play();
+        if (getSetting(QStringLiteral("saveWatchHistory"), QStringLiteral("true")).toString() == QStringLiteral("true")) {
+            saveWatchPosition(serviceId, mediaId, video.value(QStringLiteral("title")).toString(), 0);
+            m_database.saveWatchDetails(serviceId, mediaId, mediaUrl,
+                video.value(QStringLiteral("author")).toString(),
+                video.value(QStringLiteral("thumbnailUrl")).toString(),
+                video.value(QStringLiteral("durationSeconds")).toInt());
+            emit watchHistoryChanged();
+        }
+        emit playbackSourceChanged();
+        emit playbackStateChanged();
+    }
+    m_status = sourceUrl.isEmpty()
+        ? (video.value(QStringLiteral("error")).toString().isEmpty()
+            ? QStringLiteral("No playable stream found")
+            : video.value(QStringLiteral("error")).toString())
+        : QStringLiteral("Player ready");
+    emit statusChanged();
 }
 
 bool FooPipeApplication::playAudioOnly()
@@ -922,13 +949,29 @@ bool FooPipeApplication::playAudioOnly()
         emit statusChanged();
         return false;
     }
-    m_playbackEngine.stop();
-    m_playbackEngine.setSource(url);
-    m_playbackEngine.play();
-    emit playbackSourceChanged();
-    emit playbackStateChanged();
-    m_status = QStringLiteral("Playing audio only");
-    emit statusChanged();
+    const int request = m_playRequestId;
+    auto start = [this, request](const QString& source) {
+        if (request != m_playRequestId) {
+            return;
+        }
+        m_playbackEngine.stop();
+        m_playbackEngine.setSource(source);
+        m_playbackEngine.play();
+        emit playbackSourceChanged();
+        emit playbackStateChanged();
+        m_status = QStringLiteral("Playing audio only");
+        emit statusChanged();
+    };
+    if (foopipe::net::needsMirrorCheck(url)) {
+        m_status = QStringLiteral("Finding a working mirror...");
+        emit statusChanged();
+        std::thread([this, url, start]() {
+            const QString resolved = foopipe::net::resolveWorkingMirror(url);
+            QMetaObject::invokeMethod(this, [start, resolved]() { start(resolved); }, Qt::QueuedConnection);
+        }).detach();
+        return true;
+    }
+    start(url);
     return true;
 }
 
