@@ -38,7 +38,7 @@ int main(int argc, char* argv[])
     // click package, so use the package name and no organization.
     app.setApplicationName(QStringLiteral("foopipe.half-refactored"));
     app.setApplicationDisplayName(QStringLiteral("FooPipe"));
-    app.setApplicationVersion(QStringLiteral("0.1.29"));
+    app.setApplicationVersion(QStringLiteral("0.1.30"));
 
     FooPipeApplication foopipeApplication;
 
