@@ -5,7 +5,7 @@ YouTube, SoundCloud, PeerTube, Bandcamp and media.ccc.de on your Ubuntu
 Touch phone. It needs no Google account, shows no ads and keeps everything
 it remembers (history, playlists, downloads) on your phone.
 
-This guide was written for FooPipe 0.1.30 on a Pixel 3a XL with Ubuntu Touch
+This guide was written for FooPipe 0.1.31 on a Pixel 3a XL with Ubuntu Touch
 24.04. Other phones look the same, apart from the screen size.
 
 <p align="center">
@@ -262,6 +262,7 @@ don't do anything yet.
 - **Subscriptions** can't be added from the app yet.
 - **Privacy:** FooPipe talks directly to the services. History, playlists and
   downloads stay on the phone and are removed when you uninstall FooPipe.
+  Details: [PRIVACY.md](PRIVACY.md).
 
 ---
 
@@ -278,7 +279,7 @@ don't do anything yet.
 | SoundCloud download not possible | Many SoundCloud tracks are only offered as streaming playlists, which can't be saved as a file. |
 
 To find out which version you have, look at the name in the app drawer
-(for example *FooPipe 0.1.30*) or open Settings.
+(for example *FooPipe 0.1.31*) or open Settings.
 
 To report a problem, open an issue on the project's GitHub page. Say which
 phone and FooPipe version you use and what you tapped before it went wrong.

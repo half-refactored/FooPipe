@@ -11,6 +11,10 @@ FooPipe is a privacy-focused, native multi-service media streaming application f
   instructions (starts with a TL;DR).
 - **[Ubuntu Touch reference](UBUNTU_TOUCH.md)**: building on and installing to
   a phone, media-hub pitfalls, debugging.
+- **[Privacy](PRIVACY.md)**: FooPipe collects nothing; which servers it
+  contacts and what stays on the device.
+- **[Third-party notices](THIRD_PARTY_NOTICES.md)**: licenses of the bundled
+  yt-dlp and Deno.
 
 ## Project goals
 
@@ -22,7 +26,7 @@ FooPipe is a privacy-focused, native multi-service media streaming application f
 
 ## Current status
 
-FooPipe 0.1.30 runs on Ubuntu Touch 24.04 phones and tablets.
+FooPipe 0.1.31 runs on Ubuntu Touch 24.04 phones and tablets.
 
 ### Tested devices
 
@@ -96,4 +100,6 @@ publishing as the next goals.
 FooPipe is an independent continuation of
 [UPipe](https://github.com/abraham-ny/UPipe) by Abraham (abraham-ny,
 https://abrahamonline.netlify.app), released under the MIT License. The
-original copyright notice is kept in [LICENSE](LICENSE).
+original copyright notice is kept in [LICENSE](LICENSE). The bundled
+yt-dlp and Deno keep their own licenses, see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.31 – ready for the OpenStore
+
+- The click now targets Ubuntu Touch 24.04 (`ubuntu-touch-24.04-1.x`,
+  AppArmor policy 2404.1) instead of 20.04, so the OpenStore will only offer
+  it to devices it runs on (#25).
+- `clickable review` – the same checks the OpenStore runs – passes and now
+  runs on every build (#29).
+- New [PRIVACY.md](PRIVACY.md): FooPipe collects nothing, talks directly to
+  the services, and keeps history, playlists and downloads on the device.
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists the bundled yt-dlp
+  and Deno and everything inside them. The license and privacy notes are
+  included in the click under `licenses/` (#30).
+- Tested on the Pixel 3a XL (24.04-1.x stable) and OnePlus Nord N100
+  (24.04-2.x daily): media.ccc in HD/SD through mirrors, YouTube, app runs
+  confined under the new profile.
+
 ## 0.1.30
 
 - **media.ccc talks start reliably again.** Their CDN sends every request
