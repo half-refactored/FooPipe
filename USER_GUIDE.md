@@ -262,6 +262,7 @@ don't do anything yet.
 - **Subscriptions** can't be added from the app yet.
 - **Privacy:** FooPipe talks directly to the services. History, playlists and
   downloads stay on the phone and are removed when you uninstall FooPipe.
+  Details: [PRIVACY.md](PRIVACY.md).
 
 ---
 
