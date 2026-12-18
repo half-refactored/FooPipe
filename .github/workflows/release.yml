@@ -113,6 +113,7 @@ jobs:
             sha256sum -c "$deno.zip.sha256sum"
             unzip -q "$deno.zip"
             chmod +x deno
+            curl -fsSL -o deno-LICENSE.md https://raw.githubusercontent.com/denoland/deno/main/LICENSE.md
           fi
           rm -f ./*.zip ./*.sha256sum SHA2-256SUMS
           ls -la . yt-dlp
@@ -127,6 +128,9 @@ jobs:
           test -n "$package_path"
           mv "$package_path" "$PWD/dist/FooPipe-${TARGET_ARCH}.click"
           test -s "dist/FooPipe-${TARGET_ARCH}.click"
+          # Same checks the OpenStore runs (#29)
+          clickable review "dist/FooPipe-${TARGET_ARCH}.click"
+          dpkg-deb -c "dist/FooPipe-${TARGET_ARCH}.click" | grep -E 'licenses/|THIRD_PARTY_LICENSES'
 
       - name: Upload package artifact
         uses: actions/upload-artifact@v4

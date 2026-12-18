@@ -246,6 +246,10 @@ install(FILES manifest.json foopipe.apparmor foopipe.desktop
 install(FILES assets/foopipe.svg
     DESTINATION assets
 )
+# License and privacy notes travel with the click (OpenStore, #30)
+install(FILES LICENSE THIRD_PARTY_NOTICES.md PRIVACY.md
+    DESTINATION licenses
+)
 
 # Optional bundled extractor for Ubuntu Touch (the sandbox cannot run system programs).
 # Put the official standalone yt-dlp build in bundle/yt-dlp/ (executable named yt-dlp)
@@ -256,6 +260,9 @@ if(EXISTS "${FOOPIPE_BUNDLE_DIR}/yt-dlp/yt-dlp")
 endif()
 if(EXISTS "${FOOPIPE_BUNDLE_DIR}/deno")
     install(PROGRAMS "${FOOPIPE_BUNDLE_DIR}/deno" DESTINATION .)
+endif()
+if(EXISTS "${FOOPIPE_BUNDLE_DIR}/deno-LICENSE.md")
+    install(FILES "${FOOPIPE_BUNDLE_DIR}/deno-LICENSE.md" DESTINATION licenses)
 endif()
 
 set_target_properties(foopipe_tests PROPERTIES
