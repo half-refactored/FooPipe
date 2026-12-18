@@ -48,3 +48,4 @@ qrc_*.cpp
 
 # Bundled third-party binaries (downloaded at build time)
 /bundle/
+__pycache__/
