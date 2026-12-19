@@ -221,13 +221,19 @@ ApplicationWindow {
         }
     }
 
+    // Where the playing video was started: "feed" or "subscriptions".
+    // Up next and autoplay continue in that list.
+    property string playContext: "feed"
+    readonly property var contextResults: playContext === "subscriptions" ? filteredSubscriptionFeed : searchResults
+
     // What autoplay would play next, or null.
     function upNext() {
         if (queueActive)
             return playQueueIndex + 1 < playQueue.length ? playQueue[playQueueIndex + 1] : null
-        for (let i = 0; i < searchResults.length; ++i) {
-            if (searchResults[i].id === loadedMediaId)
-                return i + 1 < searchResults.length ? searchResults[i + 1] : null
+        const list = contextResults
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].id === loadedMediaId)
+                return i + 1 < list.length ? list[i + 1] : null
         }
         return null
     }
@@ -290,6 +296,9 @@ ApplicationWindow {
 
         if (!keepQueue)
             clearQueue()
+        // Autoplay keeps the list it was started from.
+        if (activeView === 0 || activeView === 2)
+            playContext = activeView === 2 ? "subscriptions" : "feed"
         selectedWatchMediaId = selectedResult.id
         watchServiceId = mediaService(selectedResult)
         awaitingPlayback = true
@@ -578,17 +587,18 @@ ApplicationWindow {
                 items.push({ item: playQueue[i], queueIndex: i })
             return items
         }
+        const list = contextResults
         let start = -1
-        for (let j = 0; j < searchResults.length; ++j) {
-            if (searchResults[j].id === loadedMediaId) {
+        for (let j = 0; j < list.length; ++j) {
+            if (list[j].id === loadedMediaId) {
                 start = j
                 break
             }
         }
         if (start < 0)
             return items
-        for (let k = start + 1; k < searchResults.length && items.length < 8; ++k)
-            items.push({ item: searchResults[k], queueIndex: -1 })
+        for (let k = start + 1; k < list.length && items.length < 8; ++k)
+            items.push({ item: list[k], queueIndex: -1 })
         return items
     }
     // Something is loaded in the player (playing, paused or loading).
@@ -799,6 +809,9 @@ ApplicationWindow {
             foopipeApp.markSubscriptionsSeen()
         if (activeView === 2)
             foopipeApp.refreshSubscriptions(false)
+        // The selection belongs to the list it was made in.
+        if ((previousView === 0 && activeView === 2) || (previousView === 2 && activeView === 0))
+            selectedResult = null
         previousView = activeView
         if (activeView === 1)
             refreshSavedFiles()
