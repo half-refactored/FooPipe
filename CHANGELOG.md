@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- When nothing starts although this phone has played videos before, or not
-  even the sound starts, FooPipe says that the phone's sound service has
+- When nothing starts although this device has played videos before, or not
+  even the sound starts, FooPipe says that the sound service has
   probably stopped and that a restart helps, instead of blaming the video.
   (Seen on a Pixel 3a XL after PulseAudio crashed: media-hub kept using the
   dead instance and no app could play anything.)

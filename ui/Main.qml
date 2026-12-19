@@ -2496,8 +2496,8 @@ ApplicationWindow {
                             text: !mediaServiceStuck
                                 ? "The video did not start. Play the sound instead?"
                                 : audioFallbackTried
-                                ? "Not even the sound started. The phone's sound service has probably stopped, so other apps can't play either. Restart the phone, then try again."
-                                : "Nothing started, although videos have played on this phone before. The phone's sound service has probably stopped, so other apps can't play either. Restart the phone, then try again."
+                                ? "Not even the sound started. The sound service has probably stopped, so other apps can't play either. Restart the device, then try again."
+                                : "Nothing started, although videos have played on this device before. The sound service has probably stopped, so other apps can't play either. Restart the device, then try again."
                             color: primaryText
                             wrapMode: Text.WordWrap
                         }
@@ -2810,7 +2810,7 @@ ApplicationWindow {
                 mediaServiceStuck = audioFallbackTried || videoPlayedOnDevice
                 videoFailed = !audioFallbackTried && audio.length > 0
                 foopipeApp.status = mediaServiceStuck
-                    ? "Nothing started. Restart the phone, then try again."
+                    ? "Nothing started. Restart the device, then try again."
                     : videoFailed
                     ? "The video did not start on this device."
                     : "Could not start this stream. Press Play to try again."
