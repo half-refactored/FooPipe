@@ -2,6 +2,9 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QQuickWindow>
+#include <QTimer>
+#include <QVariantMap>
 
 #include "Application.h"
 
@@ -57,6 +60,34 @@ int main(int argc, char* argv[])
         },
         Qt::QueuedConnection);
 
+    // Developer previews (scripts/ui-screenshots.sh): render the window at a
+    // given size, optionally open a view / select the first result, save a
+    // screenshot and quit. Unused unless FOOPIPE_SCREENSHOT is set.
+    QVariantMap devOptions;
+    const QString screenshotPath = qEnvironmentVariable("FOOPIPE_SCREENSHOT");
+    if (!screenshotPath.isEmpty()) {
+        const QStringList size = qEnvironmentVariable("FOOPIPE_WINDOW_SIZE").split(QLatin1Char('x'));
+        if (size.size() == 2) {
+            devOptions.insert(QStringLiteral("width"), size.at(0).toInt());
+            devOptions.insert(QStringLiteral("height"), size.at(1).toInt());
+        }
+        devOptions.insert(QStringLiteral("view"), qEnvironmentVariableIntValue("FOOPIPE_VIEW"));
+        devOptions.insert(QStringLiteral("select"), qEnvironmentVariableIntValue("FOOPIPE_SELECT_FIRST") == 1);
+    }
+    engine.rootContext()->setContextProperty(QStringLiteral("devOptions"), devOptions);
+
     engine.load(url);
+
+    if (!screenshotPath.isEmpty() && !engine.rootObjects().isEmpty()) {
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        const int delay = qEnvironmentVariableIsSet("FOOPIPE_SCREENSHOT_DELAY")
+            ? qEnvironmentVariableIntValue("FOOPIPE_SCREENSHOT_DELAY") : 8000;
+        QTimer::singleShot(delay, &app, [window, screenshotPath]() {
+            if (window) {
+                window->grabWindow().save(screenshotPath);
+            }
+            QCoreApplication::quit();
+        });
+    }
     return app.exec();
 }
