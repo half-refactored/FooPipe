@@ -721,7 +721,85 @@ ApplicationWindow {
         }
     }
 
+    // ---- Subscriptions (docs/SUBSCRIPTIONS.md) ----
+    // "" = all channels, else "serviceId/channelId".
+    property string subscriptionFilter: ""
+    // Bumped when subscriptions change, so isSubscribedTo() re-evaluates.
+    property int subscriptionsRevision: 0
+    property int previousView: 0
+    readonly property var selectedChannel: {
+        if (subscriptionFilter.length === 0)
+            return null
+        const channels = foopipeApp.subscriptions
+        for (let i = 0; i < channels.length; ++i)
+            if (channels[i].serviceId + "/" + channels[i].channelId === subscriptionFilter)
+                return channels[i]
+        return null
+    }
+    readonly property var filteredSubscriptionFeed: subscriptionFilter.length === 0
+        ? foopipeApp.subscriptionFeed
+        : foopipeApp.subscriptionFeed.filter(function(item) {
+              return item.serviceId + "/" + item.channelId === subscriptionFilter
+          })
+
+    function newCountFor(key) {
+        let count = 0
+        const items = foopipeApp.subscriptionFeed
+        for (let i = 0; i < items.length; ++i)
+            if (items[i].isNew && (key.length === 0 || items[i].serviceId + "/" + items[i].channelId === key))
+                ++count
+        return count
+    }
+    function canSubscribe(result) {
+        return result !== null && result !== undefined && !result.local
+            && (result.channelId || "").length > 0
+            && foopipeApp.supportsSubscriptions(mediaService(result))
+    }
+    function isSubscribedTo(result) {
+        subscriptionsRevision // re-evaluate when subscriptions change
+        return canSubscribe(result) && foopipeApp.isSubscribed(mediaService(result), result.channelId)
+    }
+    function channelLabel(result) {
+        return result ? (result.channelName || result.author || result.channelId || "") : ""
+    }
+    function toggleSubscription(result) {
+        if (!canSubscribe(result))
+            return
+        const name = channelLabel(result)
+        if (isSubscribedTo(result)) {
+            if (foopipeApp.unsubscribe(mediaService(result), result.channelId))
+                showToast("Unsubscribed from " + name)
+        } else if (foopipeApp.subscribe(mediaService(result), result.channelId, name,
+                                        result.channelUrl || "", "")) {
+            showToast("\u2665 Subscribed to " + name + ". New videos appear under Subscriptions.")
+        }
+    }
+    // "5 min ago", "yesterday", "3 days ago" for Unix seconds.
+    function timeAgo(seconds) {
+        if (!(seconds > 0))
+            return ""
+        const delta = Math.max(0, Date.now() / 1000 - seconds)
+        if (delta < 90) return "just now"
+        if (delta < 3600) return Math.round(delta / 60) + " min ago"
+        if (delta < 86400) return Math.round(delta / 3600) + " h ago"
+        const days = Math.floor(delta / 86400)
+        if (days === 1) return "yesterday"
+        if (days < 30) return days + " days ago"
+        if (days < 365) return Math.floor(days / 30) + " months ago"
+        return Math.floor(days / 365) + " years ago"
+    }
+    Connections {
+        target: foopipeApp
+        function onSubscriptionsChanged() { subscriptionsRevision += 1 }
+    }
+
     onActiveViewChanged: {
+        // Leaving Subscriptions: what was shown no longer counts as new.
+        if (previousView === 2 && activeView !== 2)
+            foopipeApp.markSubscriptionsSeen()
+        if (activeView === 2)
+            foopipeApp.refreshSubscriptions(false)
+        previousView = activeView
         if (activeView === 1)
             refreshSavedFiles()
         if (activeView !== 6 && playerFullScreen)
@@ -1211,6 +1289,19 @@ ApplicationWindow {
             }
         }
 
+        // Follow the channel / conference.
+        AccentButton {
+            Layout.fillWidth: true
+            visible: canSubscribe(selectedResult)
+            implicitHeight: 36
+            primary: false
+            font.pixelSize: 13
+            glyph: isSubscribedTo(selectedResult) ? "\u2713" : "\u2665"
+            text: (isSubscribedTo(selectedResult) ? "Subscribed: " : "Subscribe to ")
+                + channelLabel(selectedResult)
+            onClicked: toggleSubscription(selectedResult)
+        }
+
         // Download state of this video.
         Rectangle {
             Layout.fillWidth: true
@@ -1344,6 +1435,25 @@ ApplicationWindow {
                         font.bold: true
                     }
                 }
+                // Subscriptions: not seen yet.
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 4
+                    width: newBadge.implicitWidth + 10
+                    height: newBadge.implicitHeight + 4
+                    radius: 4
+                    visible: resultCard.result.isNew === true
+                    color: serviceAccent
+                    Text {
+                        id: newBadge
+                        anchors.centerIn: parent
+                        text: "NEW"
+                        color: "#ffffff"
+                        font.pixelSize: 9
+                        font.bold: true
+                    }
+                }
                 // Duration badge, like on video sites.
                 Rectangle {
                     anchors.right: parent.right
@@ -1383,7 +1493,8 @@ ApplicationWindow {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: resultCard.result.author || resultCard.result.type || ""
+                    text: (resultCard.result.author || resultCard.result.type || "")
+                        + ((resultCard.result.publishedAt || 0) > 0 ? "  \u00b7  " + timeAgo(resultCard.result.publishedAt) : "")
                     color: secondaryText
                     font.pixelSize: 12
                     elide: Text.ElideRight
@@ -1401,6 +1512,94 @@ ApplicationWindow {
             color: resultCard.isSelected ? serviceAccentSoft : (resultCard.down ? panelBackground : "transparent")
             border.width: resultCard.isSelected ? 2 : 0
             border.color: serviceAccent
+        }
+    }
+
+    // The selection as a side panel (tablet landscape, monitors).
+    component SelectionSidePanel: Rectangle {
+        visible: useSidePanel && selectedResult !== null
+        Layout.fillHeight: true
+        Layout.preferredWidth: isDesktopLayout ? 440 : Math.min(380, root.width * 0.32)
+        color: surfaceBackground
+        Rectangle { width: 1; height: parent.height; color: outlineColor }
+        Flickable {
+            id: sidePanelFlick
+            anchors.fill: parent
+            anchors.margins: space4
+            contentWidth: width
+            contentHeight: sidePanelColumn.implicitHeight
+            clip: true
+            ColumnLayout {
+                id: sidePanelColumn
+                width: sidePanelFlick.width
+                spacing: space2
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: "SELECTED"
+                        color: serviceAccent
+                        font.pixelSize: 11
+                        font.bold: true
+                        font.letterSpacing: 1
+                    }
+                    IconButton {
+                        size: 32
+                        glyph: "✕"
+                        onClicked: selectedResult = null
+                    }
+                }
+                SelectionDetails {
+                    id: sidePanelDetails
+                    Layout.fillWidth: true
+                    large: true
+                }
+            }
+        }
+    }
+
+    // The selection as a bottom sheet (phones, tablet portrait). Phone
+    // landscape: the right half, so the list stays visible.
+    component SelectionSheet: Rectangle {
+        // Hidden when the selection is what plays: the mini
+        // player below shows it already.
+        visible: selectedResult !== null && !useSidePanel
+            && !(selectedIsLoaded && miniPlayer.visible)
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: space2
+        width: layoutMode === "phoneLandscape" ? Math.min(420, parent.width * 0.55)
+             : Math.min(parent.width - 2 * space2, 720)
+        x: layoutMode === "phoneLandscape" ? parent.width - width - space2 : (parent.width - width) / 2
+        height: sheetDetails.implicitHeight + 2 * space3
+        radius: radiusSheet
+        color: surfaceBackground
+        border.width: 1
+        border.color: outlineColor
+
+        // Taps on the sheet's empty parts must not reach the
+        // list below it.
+        MouseArea {
+            anchors.fill: parent
+        }
+
+        // Soft shadow line above the sheet.
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: 6
+            width: 36
+            height: 4
+            radius: 2
+            color: outlineColor
+        }
+
+        SelectionDetails {
+            id: sheetDetails
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: space3
+            anchors.topMargin: space4
         }
     }
 
@@ -1482,6 +1681,22 @@ ApplicationWindow {
                                 font.bold: activeView === modelData.view
                                 color: activeView === modelData.view ? serviceAccent : primaryText
                             }
+                            Rectangle {
+                                visible: modelData.view === 2 && foopipeApp.newSubscriptionCount > 0
+                                Layout.preferredWidth: Math.max(22, wideCountLabel.implicitWidth + 10)
+                                Layout.preferredHeight: 22
+                                Layout.rightMargin: space2
+                                radius: 11
+                                color: "#dc2626"
+                                Text {
+                                    id: wideCountLabel
+                                    anchors.centerIn: parent
+                                    text: foopipeApp.newSubscriptionCount > 99 ? "99+" : foopipeApp.newSubscriptionCount
+                                    color: "#ffffff"
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                }
+                            }
                         }
                         background: Rectangle {
                             radius: 24
@@ -1509,6 +1724,26 @@ ApplicationWindow {
                                     text: modelData.icon
                                     font.pixelSize: 17
                                     color: activeView === modelData.view ? serviceAccent : secondaryText
+                                }
+                                // New videos in subscriptions.
+                                Rectangle {
+                                    visible: modelData.view === 2 && foopipeApp.newSubscriptionCount > 0
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.rightMargin: -2
+                                    anchors.topMargin: -4
+                                    width: Math.max(18, newCountLabel.implicitWidth + 8)
+                                    height: 18
+                                    radius: 9
+                                    color: "#dc2626"
+                                    Text {
+                                        id: newCountLabel
+                                        anchors.centerIn: parent
+                                        text: foopipeApp.newSubscriptionCount > 99 ? "99+" : foopipeApp.newSubscriptionCount
+                                        color: "#ffffff"
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                    }
                                 }
                             }
                             Text {
@@ -1831,94 +2066,13 @@ ApplicationWindow {
                             }
                         }
 
-                        // Tablet landscape: the selection lives in a side panel.
-                        Rectangle {
-                            visible: useSidePanel && selectedResult !== null
-                            Layout.fillHeight: true
-                            Layout.preferredWidth: isDesktopLayout ? 440 : Math.min(380, root.width * 0.32)
-                            color: surfaceBackground
-                            Rectangle { width: 1; height: parent.height; color: outlineColor }
-                            Flickable {
-                                id: sidePanelFlick
-                                anchors.fill: parent
-                                anchors.margins: space4
-                                contentWidth: width
-                                contentHeight: sidePanelColumn.implicitHeight
-                                clip: true
-                                ColumnLayout {
-                                    id: sidePanelColumn
-                                    width: sidePanelFlick.width
-                                    spacing: space2
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: "SELECTED"
-                                            color: serviceAccent
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            font.letterSpacing: 1
-                                        }
-                                        IconButton {
-                                            size: 32
-                                            glyph: "✕"
-                                            onClicked: selectedResult = null
-                                        }
-                                    }
-                                    SelectionDetails {
-                                        id: sidePanelDetails
-                                        Layout.fillWidth: true
-                                        large: true
-                                    }
-                                }
-                            }
-                        }
+                        // Tablet landscape and monitors: the selection in a side panel.
+                        SelectionSidePanel {}
                     }
 
-                    // Phones and tablet portrait: bottom sheet. Phone
-                    // landscape: the right half, so the list stays visible.
-                    Rectangle {
+                    // Phones and tablet portrait: bottom sheet.
+                    SelectionSheet {
                         id: selectionSheet
-                        // Hidden when the selection is what plays: the mini
-                        // player below shows it already.
-                        visible: selectedResult !== null && !useSidePanel
-                            && !(selectedIsLoaded && miniPlayer.visible)
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: space2
-                        width: layoutMode === "phoneLandscape" ? Math.min(420, parent.width * 0.55)
-                             : Math.min(parent.width - 2 * space2, 720)
-                        x: layoutMode === "phoneLandscape" ? parent.width - width - space2 : (parent.width - width) / 2
-                        height: sheetDetails.implicitHeight + 2 * space3
-                        radius: radiusSheet
-                        color: surfaceBackground
-                        border.width: 1
-                        border.color: outlineColor
-
-                        // Taps on the sheet's empty parts must not reach the
-                        // list below it.
-                        MouseArea {
-                            anchors.fill: parent
-                        }
-
-                        // Soft shadow line above the sheet.
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.top: parent.top
-                            anchors.topMargin: 6
-                            width: 36
-                            height: 4
-                            radius: 2
-                            color: outlineColor
-                        }
-
-                        SelectionDetails {
-                            id: sheetDetails
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.margins: space3
-                            anchors.topMargin: space4
-                        }
                     }
                 }
 
@@ -2052,33 +2206,186 @@ ApplicationWindow {
                 // ---------------- Subscriptions ----------------
                 Item {
                     ColumnLayout {
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.topMargin: space4
-                        width: contentWidth
-                        spacing: space2
+                        anchors.fill: parent
+                        spacing: 0
 
-                        PageTitle { text: "Subscriptions" }
-                        Label {
+                        // Header: title, last update, refresh.
+                        RowLayout {
                             Layout.fillWidth: true
-                            visible: foopipeApp.subscriptions.length === 0
-                            text: "No subscriptions yet. Subscribe from a channel or video detail view."
-                            color: secondaryText
-                            wrapMode: Text.Wrap
+                            Layout.leftMargin: pageMargin
+                            Layout.rightMargin: pageMargin
+                            Layout.topMargin: space3
+                            spacing: space2
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Subscriptions"
+                                    color: primaryText
+                                    font.pixelSize: 20
+                                    font.bold: true
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: foopipeApp.subscriptions.length > 0
+                                    text: foopipeApp.subscriptionsRefreshing ? "Updating…"
+                                        : (foopipeApp.subscriptionsCheckedAt > 0
+                                           ? "Updated " + timeAgo(foopipeApp.subscriptionsCheckedAt)
+                                           : "Not updated yet")
+                                    color: secondaryText
+                                    font.pixelSize: 12
+                                }
+                            }
+                            BusyIndicator {
+                                visible: foopipeApp.subscriptionsRefreshing
+                                running: visible
+                                Layout.preferredWidth: 32
+                                Layout.preferredHeight: 32
+                            }
+                            IconButton {
+                                visible: foopipeApp.subscriptions.length > 0
+                                size: 40
+                                glyph: "↻"
+                                enabled: !foopipeApp.subscriptionsRefreshing
+                                onClicked: foopipeApp.refreshSubscriptions(true)
+                            }
                         }
+
+                        // Channel strip: All, then each channel with its new count.
                         ListView {
+                            id: channelStrip
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 52
+                            visible: foopipeApp.subscriptions.length > 0
+                            orientation: ListView.Horizontal
+                            leftMargin: pageMargin
+                            rightMargin: pageMargin
+                            spacing: space2
+                            clip: true
+                            model: [{ key: "", name: "All" }].concat(foopipeApp.subscriptions.map(function(channel) {
+                                return { key: channel.serviceId + "/" + channel.channelId, name: channel.name,
+                                         channel: channel }
+                            }))
+                            delegate: AbstractButton {
+                                id: channelChip
+                                readonly property bool active: subscriptionFilter === modelData.key
+                                readonly property int newCount: newCountFor(modelData.key)
+                                readonly property bool failed: modelData.channel !== undefined
+                                    && (modelData.channel.lastError || "").length > 0
+                                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                                height: 36
+                                width: chipLabel.implicitWidth + 28
+                                onClicked: subscriptionFilter = modelData.key
+                                contentItem: Text {
+                                    id: chipLabel
+                                    text: (channelChip.failed ? "⚠ " : "") + modelData.name
+                                        + (channelChip.newCount > 0 ? "  ·  " + channelChip.newCount : "")
+                                    color: channelChip.active ? "#ffffff" : primaryText
+                                    font.pixelSize: 13
+                                    font.bold: channelChip.active || channelChip.newCount > 0
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                background: Rectangle {
+                                    radius: 18
+                                    color: channelChip.active ? serviceAccent : surfaceBackground
+                                    border.width: channelChip.active ? 0 : 1
+                                    border.color: outlineColor
+                                }
+                            }
+                        }
+
+                        // The chosen channel: its service, problems, Unsubscribe.
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: pageMargin
+                            Layout.rightMargin: pageMargin
+                            visible: selectedChannel !== null
+                            spacing: space2
+                            Text {
+                                Layout.fillWidth: true
+                                text: selectedChannel === null ? ""
+                                    : serviceDisplayName(selectedChannel.serviceId)
+                                      + ((selectedChannel.lastError || "").length > 0
+                                         ? "  ·  ⚠ last update failed: " + selectedChannel.lastError : "")
+                                color: secondaryText
+                                font.pixelSize: 12
+                                elide: Text.ElideRight
+                            }
+                            AccentButton {
+                                implicitHeight: 34
+                                primary: false
+                                font.pixelSize: 13
+                                text: "Unsubscribe"
+                                onClicked: {
+                                    const channel = selectedChannel
+                                    subscriptionFilter = ""
+                                    if (foopipeApp.unsubscribe(channel.serviceId, channel.channelId))
+                                        showToast("Unsubscribed from " + channel.name)
+                                }
+                            }
+                        }
+
+                        Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            clip: true
-                            spacing: space2
-                            model: foopipeApp.subscriptions
-                            delegate: ListRow {
-                                width: ListView.view.width
-                                title: modelData.name
-                                subtitle: serviceDisplayName(modelData.serviceId)
-                                symbol: modelData.name ? modelData.name.charAt(0).toUpperCase() : "?"
-                                onTapped: foopipeApp.status = modelData.name
+
+                            RowLayout {
+                                anchors.fill: parent
+                                spacing: 0
+
+                                GridView {
+                                    id: subscriptionGrid
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    leftMargin: pageMargin - space1
+                                    rightMargin: pageMargin - space1
+                                    topMargin: space2
+                                    bottomMargin: subscriptionSheet.visible ? subscriptionSheet.height + space4 : space3
+                                    clip: true
+                                    model: filteredSubscriptionFeed
+                                    readonly property bool cards: layoutMode === "tabletPortrait" || layoutMode === "tabletLandscape" || isDesktopLayout
+                                    readonly property int columns: cards
+                                        ? Math.min(6, Math.max(2, Math.floor((width - leftMargin - rightMargin) / (isDesktopLayout ? 340 : 300))))
+                                        : (layoutMode === "phoneLandscape" ? 2 : 1)
+                                    cellWidth: Math.floor((width - leftMargin - rightMargin) / columns)
+                                    cellHeight: cards ? Math.round((cellWidth - 2 * space2) * 9 / 16) + 76 + 2 * space2 : 88
+
+                                    delegate: Item {
+                                        width: subscriptionGrid.cellWidth
+                                        height: subscriptionGrid.cellHeight
+                                        ResultCard {
+                                            anchors.fill: parent
+                                            anchors.margins: space1
+                                            result: modelData
+                                            card: subscriptionGrid.cards
+                                            topPadding: subscriptionGrid.cards ? space1 : space2
+                                            bottomPadding: space1
+                                            leftPadding: space1
+                                            rightPadding: space1
+                                        }
+                                    }
+
+                                    Label {
+                                        anchors.centerIn: parent
+                                        width: parent.width - 48
+                                        visible: filteredSubscriptionFeed.length === 0
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.Wrap
+                                        color: secondaryText
+                                        text: foopipeApp.subscriptions.length === 0
+                                            ? "No subscriptions yet.\n\nSelect a video in the feed and tap ♥ Subscribe to follow its channel (YouTube, PeerTube) or conference (media.ccc.de)."
+                                            : (foopipeApp.subscriptionsRefreshing ? "Loading the latest videos…"
+                                               : "No videos yet. Tap ↻ to update.")
+                                    }
+                                }
+
+                                SelectionSidePanel {}
+                            }
+
+                            SelectionSheet {
+                                id: subscriptionSheet
                             }
                         }
                     }
@@ -2812,6 +3119,18 @@ ApplicationWindow {
                             }
                         }
 
+                        AccentButton {
+                            Layout.fillWidth: true
+                            visible: canSubscribe(loadedResult)
+                            implicitHeight: 36
+                            primary: !isSubscribedTo(loadedResult)
+                            font.pixelSize: 13
+                            glyph: isSubscribedTo(loadedResult) ? "\u2713" : "\u2665"
+                            text: (isSubscribedTo(loadedResult) ? "Subscribed: " : "Subscribe to ")
+                                + channelLabel(loadedResult)
+                            onClicked: toggleSubscription(loadedResult)
+                        }
+
                         // Playlist playback: name and position.
                         Rectangle {
                             Layout.fillWidth: true
@@ -3300,6 +3619,26 @@ ApplicationWindow {
                                     text: modelData.icon
                                     font.pixelSize: 17
                                     color: activeView === modelData.view ? serviceAccent : secondaryText
+                                }
+                                // New videos in subscriptions.
+                                Rectangle {
+                                    visible: modelData.view === 2 && foopipeApp.newSubscriptionCount > 0
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.rightMargin: -2
+                                    anchors.topMargin: -4
+                                    width: Math.max(18, newCountLabel.implicitWidth + 8)
+                                    height: 18
+                                    radius: 9
+                                    color: "#dc2626"
+                                    Text {
+                                        id: newCountLabel
+                                        anchors.centerIn: parent
+                                        text: foopipeApp.newSubscriptionCount > 99 ? "99+" : foopipeApp.newSubscriptionCount
+                                        color: "#ffffff"
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                    }
                                 }
                             }
                             Text {

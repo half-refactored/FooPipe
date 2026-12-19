@@ -1,0 +1,35 @@
+#pragma once
+
+#include <QByteArray>
+#include <QList>
+#include <QString>
+#include <QUrl>
+
+#include "models/MediaModels.h"
+
+// New videos of subscribed channels (docs/SUBSCRIPTIONS.md). Each service
+// has a public feed that needs no account and no yt-dlp.
+namespace foopipe::subs
+{
+// Services FooPipe can subscribe to: youtube, peertube, mediaccc.
+bool supportsSubscriptions(const QString& serviceId);
+
+// The feed with the latest videos of a channel, or an empty URL.
+//   youtube:  channel ID ("UC...")        -> Atom feed
+//   peertube: "name@host"                 -> channel videos API on that host
+//   mediaccc: conference slug ("39c3")    -> conference API (its talks)
+QUrl feedUrl(const QString& serviceId, const QString& channelId);
+
+// Parse a feed into results with channelId/channelName and publishedAt set.
+// "serviceId" picks the format; returns false if nothing could be read.
+bool parseFeed(const QString& serviceId, const QString& channelId,
+               const QByteArray& payload, QList<SearchResult>& items);
+
+bool parseYouTubeAtom(const QByteArray& xml, QList<SearchResult>& items);
+bool parsePeerTubeChannelVideos(const QByteArray& json, const QString& channelId,
+                                QList<SearchResult>& items);
+bool parseMediaCccConference(const QByteArray& json, QList<SearchResult>& items);
+
+// ISO 8601 date/time ("2026-12-17T20:00:13+00:00") as Unix seconds, 0 if invalid.
+qint64 parseTimestamp(const QString& text);
+}

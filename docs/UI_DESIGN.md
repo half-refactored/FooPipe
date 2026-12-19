@@ -16,7 +16,7 @@ The old classes used only the width, so a phone in landscape (691 px wide)
 got the tablet layout with a 72 px app bar and a bottom bar on 346 px of
 height – most of the screen was chrome.
 
-## 2. Four layouts
+## 2. Layouts
 
 Decided from width **and** height:
 
@@ -25,7 +25,8 @@ Decided from width **and** height:
 | **Phone portrait** | width < 520 | phones upright |
 | **Phone landscape** | height < 480 and width ≥ 520 | phones on their side |
 | **Tablet portrait** | width 520–1023, height ≥ 480 | tablets upright, small windows |
-| **Tablet landscape** | width ≥ 1024, height ≥ 480 | tablets on their side, desktop |
+| **Tablet landscape** | width 1024–1439, height ≥ 480 | tablets on their side, notebooks |
+| **Desktop** | width ≥ 1440, height ≥ 480 | monitors: Full HD, WQHD, UHD |
 
 Two building blocks follow from this:
 
@@ -64,9 +65,8 @@ Two building blocks follow from this:
 
 | | Phone portrait | Phone landscape | Tablet portrait | Tablet landscape |
 |---|---|---|---|---|
-| Video | full width, 16:9 | left, full height | full width, 16:9 | left column (≈ 65 %) |
-| Title, seek bar, controls | below the video | right column, scrollable | below the video | below the video |
-| Up next / playlist queue | below the controls | – (in the right column) | list below the controls | right column, scrollable list |
+| Video | full width, 16:9 | left half, full height | full width, 16:9 | left (≈ 65 %, 70 % on monitors) |
+| Title, seek bar, controls, up next | below the video, scrollable | right half, scrollable | below the video, scrollable | right column, scrollable |
 
 Controls: one row of round icon buttons `⏮  −10  ▶/❚❚  +10  ⏭  ■`
 (prev/next only in a playlist), then a row of chips: `+ Playlist`,
@@ -95,5 +95,22 @@ re-parented.
 6. Downloads, playlists, library, settings with the shared row.
 7. Test on Pixel and tablet in both orientations; new screenshots.
 
-Desktop previews of all four layouts:
-`scripts/ui-screenshots.sh` renders the app offscreen at the four sizes.
+## 6. Monitors
+
+| Monitor | Logical size | Layout |
+|---|---|---|
+| Notebook 1366 × 768 / 1280 × 800 | as is | tablet landscape |
+| Full HD 1920 × 1080 | as is | desktop |
+| WQHD 2560 × 1440 | as is | desktop, 5–6 columns |
+| UHD 3840 × 2160 at 200 % | 1920 × 1080 | desktop (= Full HD, sharper) |
+| UHD at 100 % | 3840 × 2160 | desktop, 6 columns, small text → Settings › Interface size |
+
+On desktops Qt follows the system's scaling (`AA_EnableHighDpiScaling`);
+the "Interface size" setting is written to
+`~/.config/foopipe.half-refactored/ui-scale` and applied as
+`QT_SCALE_FACTOR` at the next start. Ubuntu Touch keeps its own scaling
+(`GRID_UNIT_PX`).
+
+Desktop previews: `scripts/ui-screenshots.sh <binary> <dir> [view] [select]`
+renders the phone and tablet sizes offscreen; with `MONITORS=1` notebook,
+Full HD, WQHD and UHD.

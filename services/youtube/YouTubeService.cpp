@@ -66,6 +66,15 @@ bool YouTubeService::parseSearch(const QByteArray& payload, QList<SearchResult>&
             : entryUrl);
         result.thumbnailUrl = QUrl(foopipe::parse::ytDlpThumbnail(entry));
         result.durationSeconds = static_cast<int>(entry.value(QStringLiteral("duration")).toDouble());
+        result.channelId = entry.value(QStringLiteral("channel_id")).toString();
+        result.channelName = entry.value(QStringLiteral("channel")).toString();
+        if (result.channelName.isEmpty()) {
+            result.channelName = result.author;
+        }
+        result.channelUrl = entry.value(QStringLiteral("channel_url")).toString();
+        if (result.channelUrl.isEmpty() && !result.channelId.isEmpty()) {
+            result.channelUrl = QStringLiteral("https://www.youtube.com/channel/") + result.channelId;
+        }
         results.append(result);
     };
 
