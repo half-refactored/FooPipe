@@ -32,6 +32,8 @@ ApplicationWindow {
         : (width >= 1024 ? "tabletLandscape" : "tabletPortrait"))
     // Landscape: navigation rail on the left instead of the bottom bar.
     readonly property bool useRail: layoutMode === "phoneLandscape" || layoutMode === "tabletLandscape"
+    onLayoutModeChanged: console.log("FooPipe layout:", layoutMode, width + "x" + height,
+                                      "screen", Screen.width + "x" + Screen.height, "orientation", Screen.orientation)
     readonly property bool useSidePanel: layoutMode === "tabletLandscape"
     readonly property bool playerSideBySide: !playerFullScreen && useRail
 
