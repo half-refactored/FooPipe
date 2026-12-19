@@ -223,6 +223,7 @@ ApplicationWindow {
         if (!selectedResult)
             return
         videoFailed = false
+        mediaServiceStuck = false
         audioFallbackTried = false
 
         if (!keepQueue)
@@ -2474,10 +2475,11 @@ ApplicationWindow {
                 }
 
                 // Shown when the video didn't start (#48): play the sound only,
-                // once or from now on.
+                // once or from now on. When the media service is stuck, say
+                // so and that a restart helps.
                 Rectangle {
                     Layout.fillWidth: true
-                    visible: videoFailed && !playerFullScreen
+                    visible: (videoFailed || mediaServiceStuck) && !playerFullScreen
                     implicitHeight: videoFailedColumn.implicitHeight + 24
                     radius: 8
                     color: surfaceBackground
@@ -2491,12 +2493,17 @@ ApplicationWindow {
 
                         Text {
                             Layout.fillWidth: true
-                            text: "The video did not start. Play the sound instead?"
+                            text: !mediaServiceStuck
+                                ? "The video did not start. Play the sound instead?"
+                                : audioFallbackTried
+                                ? "Not even the sound started. The phone's sound service has probably stopped, so other apps can't play either. Restart the phone, then try again."
+                                : "Nothing started, although videos have played on this phone before. The phone's sound service has probably stopped, so other apps can't play either. Restart the phone, then try again."
                             color: primaryText
                             wrapMode: Text.WordWrap
                         }
                         GridLayout {
                             Layout.fillWidth: true
+                            visible: videoFailed
                             columns: root.isCompact ? 1 : 2
                             columnSpacing: 8
                             rowSpacing: 8
@@ -2506,6 +2513,7 @@ ApplicationWindow {
                                 text: "Play audio only"
                                 onClicked: {
                                     videoFailed = false
+                                    mediaServiceStuck = false
                                     audioFallbackTried = true
                                     awaitingPlayback = true
                                     foopipeApp.playAudioOnly()
@@ -2518,6 +2526,7 @@ ApplicationWindow {
                                 onClicked: {
                                     setPreference("audioOnly", "true")
                                     videoFailed = false
+                                    mediaServiceStuck = false
                                     audioFallbackTried = true
                                     awaitingPlayback = true
                                     foopipeApp.playAudioOnly()
@@ -2761,6 +2770,12 @@ ApplicationWindow {
     // instead (some devices can't decode video at all, #48).
     property bool videoFailed: false
     property bool audioFallbackTried: false
+    // Nothing starts although this phone has played video before, or not
+    // even the sound starts: the phone's media service is stuck, e.g. after
+    // the sound service (PulseAudio) crashed and media-hub kept talking to
+    // the dead instance. Only a restart helps; the app can't do it itself.
+    property bool mediaServiceStuck: false
+    property bool videoPlayedOnDevice: foopipeApp.getSetting("videoPlayedOnDevice", "false").toString() === "true"
 
     Timer {
         id: reloadGuard
@@ -2792,8 +2807,11 @@ ApplicationWindow {
             } else {
                 awaitingPlayback = false
                 const audio = foopipeApp.extractedVideo.audioStreams || []
+                mediaServiceStuck = audioFallbackTried || videoPlayedOnDevice
                 videoFailed = !audioFallbackTried && audio.length > 0
-                foopipeApp.status = videoFailed
+                foopipeApp.status = mediaServiceStuck
+                    ? "Nothing started. Restart the phone, then try again."
+                    : videoFailed
                     ? "The video did not start on this device."
                     : "Could not start this stream. Press Play to try again."
                 foopipeApp.stopPlayback()
@@ -2808,6 +2826,15 @@ ApplicationWindow {
         onPositionChanged: {
             if (position < 0 || (duration > 0 && position > duration))
                 return
+            if (position > 0 && !videoPlayedOnDevice && !audioFallbackTried
+                    && foopipeApp.getSetting("audioOnly", "false").toString() !== "true") {
+                // This phone can play video; remembered so a later failure
+                // points at the media service, not the device.
+                videoPlayedOnDevice = true
+                setPreference("videoPlayedOnDevice", "true")
+            }
+            if (position > 0 && mediaServiceStuck)
+                mediaServiceStuck = false
             if (position > 0 && startWatchdog.running) {
                 startWatchdog.stop()
                 // The retry worked: replace "trying again..." with the
