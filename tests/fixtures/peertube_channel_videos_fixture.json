@@ -1,0 +1,271 @@
+{
+ "total": 17,
+ "data": [
+  {
+   "id": 368691,
+   "uuid": "83a837d7-f6cb-4d27-a0ce-f9fb6b4b87eb",
+   "shortUUID": "hfWuZTXvte9tK6bE6FzDgr",
+   "url": "https://spectra.video/videos/watch/83a837d7-f6cb-4d27-a0ce-f9fb6b4b87eb",
+   "name": "Linux Native Game Showcase 2026-12-05 - 2026-12-11",
+   "category": {
+    "id": 7,
+    "label": "Gaming"
+   },
+   "licence": {
+    "id": 2,
+    "label": "CC BY-SA 4.0"
+   },
+   "language": {
+    "id": "en",
+    "label": "English"
+   },
+   "privacy": {
+    "id": 1,
+    "label": "Public"
+   },
+   "nsfw": false,
+   "nsfwFlags": 0,
+   "nsfwSummary": null,
+   "truncatedDescription": "Native Linux games released on Steam between Sat. 2026-12-05 and Fri. 2026-12-11.\r\n\r\nFeaturing:\r\n00:00 Intro\r\n00:08 [Geostrategy](https://store.steampowered.com/app/5338610/Geostrategy/)\r\n01:12 [New Age War: Online](https://store.steampowered.com/...",
+   "description": "Native Linux games released on Steam between Sat. 2026-12-05 and Fri. 2026-12-11.\r\n\r\nFeaturing:\r\n00:00 Intro\r\n00:08 [Geostrategy](https://store.steampowered.com/app/5338610/Geostrategy/)\r\n01:12 [New Age War: Online](https://store.steampowered.com/...",
+   "isLocal": true,
+   "duration": 3168,
+   "aspectRatio": 1.7778,
+   "views": 42,
+   "viewers": 0,
+   "downloads": 82,
+   "likes": 0,
+   "dislikes": 0,
+   "thumbnailPath": "/lazy-static/thumbnails/215006f9-757d-44c2-bc4f-2c554a317ab5.png",
+   "previewPath": "/lazy-static/thumbnails/52cc8f45-4029-49df-8172-562f75622bd9.png",
+   "thumbnails": [
+    {
+     "height": 157,
+     "width": 280,
+     "aspectRatio": "16:9",
+     "fileUrl": "https://spectra.video/lazy-static/thumbnails/215006f9-757d-44c2-bc4f-2c554a317ab5.png"
+    },
+    {
+     "height": 480,
+     "width": 850,
+     "aspectRatio": "16:9",
+     "fileUrl": "https://spectra.video/lazy-static/thumbnails/52cc8f45-4029-49df-8172-562f75622bd9.png"
+    }
+   ],
+   "embedPath": "/videos/embed/hfWuZTXvte9tK6bE6FzDgr",
+   "createdAt": "2026-12-12T16:17:29.681Z",
+   "updatedAt": "2026-12-19T02:55:55.531Z",
+   "publishedAt": "2026-12-12T16:18:43.706Z",
+   "originallyPublishedAt": null,
+   "isLive": false,
+   "account": {
+    "id": 248322,
+    "displayName": "Gubbins",
+    "name": "ambimist",
+    "url": "https://spectra.video/accounts/ambimist",
+    "host": "spectra.video",
+    "avatars": [
+     {
+      "width": 48,
+      "path": "/lazy-static/avatars/25f6e33a-d12b-42e1-8db0-7c7086252597.jpg",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/25f6e33a-d12b-42e1-8db0-7c7086252597.jpg",
+      "createdAt": "2026-03-12T00:06:43.800Z",
+      "updatedAt": "2026-03-12T00:06:43.800Z"
+     },
+     {
+      "width": 120,
+      "path": "/lazy-static/avatars/2db28f99-b32c-421d-b3a7-3ed3887a36ca.jpg",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/2db28f99-b32c-421d-b3a7-3ed3887a36ca.jpg",
+      "createdAt": "2026-03-12T00:06:43.798Z",
+      "updatedAt": "2026-03-12T00:06:43.798Z"
+     },
+     {
+      "width": 600,
+      "path": "/lazy-static/avatars/2b0a8895-afd8-41dc-86c6-47ab45413913.jpg",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/2b0a8895-afd8-41dc-86c6-47ab45413913.jpg",
+      "createdAt": "2026-03-12T00:06:43.796Z",
+      "updatedAt": "2026-03-12T00:06:43.796Z"
+     },
+     {
+      "width": 1500,
+      "path": "/lazy-static/avatars/324a3e80-44f7-4b32-ad38-3b25a9e62fe1.jpg",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/324a3e80-44f7-4b32-ad38-3b25a9e62fe1.jpg",
+      "createdAt": "2026-03-12T00:06:43.795Z",
+      "updatedAt": "2026-03-12T00:06:43.795Z"
+     }
+    ]
+   },
+   "channel": {
+    "id": 6703,
+    "name": "game_gubbins",
+    "displayName": "Game Gubbins",
+    "url": "https://spectra.video/video-channels/game_gubbins",
+    "host": "spectra.video",
+    "avatars": [
+     {
+      "width": 48,
+      "path": "/lazy-static/avatars/6afce376-6655-4965-993f-227ca138519b.png",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/6afce376-6655-4965-993f-227ca138519b.png",
+      "createdAt": "2025-02-25T15:27:59.930Z",
+      "updatedAt": "2025-02-25T15:27:59.930Z"
+     },
+     {
+      "width": 120,
+      "path": "/lazy-static/avatars/e7189f18-e0d5-4c66-a49b-d2036bf3e1a3.png",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/e7189f18-e0d5-4c66-a49b-d2036bf3e1a3.png",
+      "createdAt": "2025-02-25T15:27:59.929Z",
+      "updatedAt": "2025-02-25T15:27:59.929Z"
+     },
+     {
+      "width": 600,
+      "path": "/lazy-static/avatars/bf983665-2f6a-4b99-8f8c-2f1fc1bd647f.png",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/bf983665-2f6a-4b99-8f8c-2f1fc1bd647f.png",
+      "createdAt": "2025-02-25T15:27:59.928Z",
+      "updatedAt": "2025-02-25T15:27:59.928Z"
+     },
+     {
+      "width": 1500,
+      "path": "/lazy-static/avatars/944a7ccd-8162-47c0-a016-b90439507c17.png",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/944a7ccd-8162-47c0-a016-b90439507c17.png",
+      "createdAt": "2025-02-25T15:27:59.927Z",
+      "updatedAt": "2025-02-25T15:27:59.927Z"
+     }
+    ]
+   },
+   "comments": 0
+  },
+  {
+   "id": 366146,
+   "uuid": "0279b2ce-88f4-4abf-a88c-e967fdc46cd3",
+   "shortUUID": "1iJh6be8uwdeMHAJsx22hX",
+   "url": "https://spectra.video/videos/watch/0279b2ce-88f4-4abf-a88c-e967fdc46cd3",
+   "name": "Linux Native Game Showcase 2026-11-28 - 2026-12-04",
+   "category": {
+    "id": 7,
+    "label": "Gaming"
+   },
+   "licence": {
+    "id": 2,
+    "label": "CC BY-SA 4.0"
+   },
+   "language": {
+    "id": "en",
+    "label": "English"
+   },
+   "privacy": {
+    "id": 1,
+    "label": "Public"
+   },
+   "nsfw": false,
+   "nsfwFlags": 0,
+   "nsfwSummary": null,
+   "truncatedDescription": "Native Linux games released on Steam between Sat. 2026-11-28 and Fri. 2026-12-04.\r\nI published [a short writeup about LNGS](https://ambimist.com/doings/linux-native-game-showcase/) in the last week, to explain my motivation, the inclusion criteria...",
+   "description": "Native Linux games released on Steam between Sat. 2026-11-28 and Fri. 2026-12-04.\r\nI published [a short writeup about LNGS](https://ambimist.com/doings/linux-native-game-showcase/) in the last week, to explain my motivation, the inclusion criteria...",
+   "isLocal": true,
+   "duration": 3938,
+   "aspectRatio": 1.7778,
+   "views": 97,
+   "viewers": 0,
+   "downloads": 159,
+   "likes": 0,
+   "dislikes": 0,
+   "thumbnailPath": "/lazy-static/thumbnails/51557120-faa1-4ddf-afc3-f14801fc9a1d.png",
+   "previewPath": "/lazy-static/thumbnails/c66611bb-4fcc-4021-9c11-b2683f5c88ae.png",
+   "thumbnails": [
+    {
+     "height": 157,
+     "width": 280,
+     "aspectRatio": "16:9",
+     "fileUrl": "https://spectra.video/lazy-static/thumbnails/51557120-faa1-4ddf-afc3-f14801fc9a1d.png"
+    },
+    {
+     "height": 480,
+     "width": 850,
+     "aspectRatio": "16:9",
+     "fileUrl": "https://spectra.video/lazy-static/thumbnails/c66611bb-4fcc-4021-9c11-b2683f5c88ae.png"
+    }
+   ],
+   "embedPath": "/videos/embed/1iJh6be8uwdeMHAJsx22hX",
+   "createdAt": "2026-12-05T15:20:49.387Z",
+   "updatedAt": "2026-12-19T03:25:55.930Z",
+   "publishedAt": "2026-12-05T15:22:10.172Z",
+   "originallyPublishedAt": null,
+   "isLive": false,
+   "account": {
+    "id": 248322,
+    "displayName": "Gubbins",
+    "name": "ambimist",
+    "url": "https://spectra.video/accounts/ambimist",
+    "host": "spectra.video",
+    "avatars": [
+     {
+      "width": 48,
+      "path": "/lazy-static/avatars/25f6e33a-d12b-42e1-8db0-7c7086252597.jpg",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/25f6e33a-d12b-42e1-8db0-7c7086252597.jpg",
+      "createdAt": "2026-03-12T00:06:43.800Z",
+      "updatedAt": "2026-03-12T00:06:43.800Z"
+     },
+     {
+      "width": 120,
+      "path": "/lazy-static/avatars/2db28f99-b32c-421d-b3a7-3ed3887a36ca.jpg",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/2db28f99-b32c-421d-b3a7-3ed3887a36ca.jpg",
+      "createdAt": "2026-03-12T00:06:43.798Z",
+      "updatedAt": "2026-03-12T00:06:43.798Z"
+     },
+     {
+      "width": 600,
+      "path": "/lazy-static/avatars/2b0a8895-afd8-41dc-86c6-47ab45413913.jpg",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/2b0a8895-afd8-41dc-86c6-47ab45413913.jpg",
+      "createdAt": "2026-03-12T00:06:43.796Z",
+      "updatedAt": "2026-03-12T00:06:43.796Z"
+     },
+     {
+      "width": 1500,
+      "path": "/lazy-static/avatars/324a3e80-44f7-4b32-ad38-3b25a9e62fe1.jpg",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/324a3e80-44f7-4b32-ad38-3b25a9e62fe1.jpg",
+      "createdAt": "2026-03-12T00:06:43.795Z",
+      "updatedAt": "2026-03-12T00:06:43.795Z"
+     }
+    ]
+   },
+   "channel": {
+    "id": 6703,
+    "name": "game_gubbins",
+    "displayName": "Game Gubbins",
+    "url": "https://spectra.video/video-channels/game_gubbins",
+    "host": "spectra.video",
+    "avatars": [
+     {
+      "width": 48,
+      "path": "/lazy-static/avatars/6afce376-6655-4965-993f-227ca138519b.png",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/6afce376-6655-4965-993f-227ca138519b.png",
+      "createdAt": "2025-02-25T15:27:59.930Z",
+      "updatedAt": "2025-02-25T15:27:59.930Z"
+     },
+     {
+      "width": 120,
+      "path": "/lazy-static/avatars/e7189f18-e0d5-4c66-a49b-d2036bf3e1a3.png",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/e7189f18-e0d5-4c66-a49b-d2036bf3e1a3.png",
+      "createdAt": "2025-02-25T15:27:59.929Z",
+      "updatedAt": "2025-02-25T15:27:59.929Z"
+     },
+     {
+      "width": 600,
+      "path": "/lazy-static/avatars/bf983665-2f6a-4b99-8f8c-2f1fc1bd647f.png",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/bf983665-2f6a-4b99-8f8c-2f1fc1bd647f.png",
+      "createdAt": "2025-02-25T15:27:59.928Z",
+      "updatedAt": "2025-02-25T15:27:59.928Z"
+     },
+     {
+      "width": 1500,
+      "path": "/lazy-static/avatars/944a7ccd-8162-47c0-a016-b90439507c17.png",
+      "fileUrl": "https://spectra.video/lazy-static/avatars/944a7ccd-8162-47c0-a016-b90439507c17.png",
+      "createdAt": "2025-02-25T15:27:59.927Z",
+      "updatedAt": "2025-02-25T15:27:59.927Z"
+     }
+    ]
+   },
+   "comments": 0
+  }
+ ]
+}

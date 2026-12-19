@@ -38,6 +38,12 @@ class FooPipeApplication : public QObject
     Q_PROPERTY(QVariantMap extractedVideo READ extractedVideo NOTIFY extractedVideoChanged)
     Q_PROPERTY(QVariantList feedResults READ feedResults NOTIFY feedResultsChanged)
     Q_PROPERTY(QVariantList subscriptions READ subscriptions NOTIFY subscriptionsChanged)
+    // Latest videos of the subscribed channels, newest first, each with isNew.
+    Q_PROPERTY(QVariantList subscriptionFeed READ subscriptionFeed NOTIFY subscriptionFeedChanged)
+    Q_PROPERTY(int newSubscriptionCount READ newSubscriptionCount NOTIFY subscriptionFeedChanged)
+    Q_PROPERTY(bool subscriptionsRefreshing READ subscriptionsRefreshing NOTIFY subscriptionsRefreshingChanged)
+    // Unix seconds of the last finished refresh, 0 if never.
+    Q_PROPERTY(double subscriptionsCheckedAt READ subscriptionsCheckedAt NOTIFY subscriptionFeedChanged)
     Q_PROPERTY(QVariantList playlists READ playlists NOTIFY playlistsChanged)
     Q_PROPERTY(QVariantList watchHistory READ watchHistory NOTIFY watchHistoryChanged)
     Q_PROPERTY(int playbackPosition READ playbackPosition NOTIFY playbackPositionChanged)
@@ -82,6 +88,17 @@ public:
     Q_INVOKABLE void searchAsync(const QString& serviceId, const QString& query, int page = 1);
     Q_INVOKABLE bool addSubscription(const QString& serviceId, const QString& channelId, const QString& name);
     Q_INVOKABLE bool removeSubscription(const QString& serviceId, const QString& channelId);
+    // Subscriptions (docs/SUBSCRIPTIONS.md).
+    Q_INVOKABLE bool supportsSubscriptions(const QString& serviceId) const;
+    Q_INVOKABLE bool subscribe(const QString& serviceId, const QString& channelId, const QString& name,
+                               const QString& channelUrl, const QString& thumbnailUrl);
+    Q_INVOKABLE bool unsubscribe(const QString& serviceId, const QString& channelId);
+    Q_INVOKABLE bool isSubscribed(const QString& serviceId, const QString& channelId) const;
+    // Loads the channels' latest videos in the background. Without force it
+    // does nothing if the last refresh is less than 15 minutes old.
+    Q_INVOKABLE void refreshSubscriptions(bool force = false);
+    // Everything published so far no longer counts as new.
+    Q_INVOKABLE void markSubscriptionsSeen();
     Q_INVOKABLE bool createPlaylist(const QString& name);
     Q_INVOKABLE bool deletePlaylist(int playlistId);
     // media: a feed result map (id, title, author, url, thumbnailUrl,
@@ -110,6 +127,10 @@ public:
     QVariantMap extractedVideo() const;
     QVariantList feedResults() const;
     QVariantList subscriptions() const;
+    QVariantList subscriptionFeed() const;
+    int newSubscriptionCount() const;
+    bool subscriptionsRefreshing() const;
+    double subscriptionsCheckedAt() const;
     QVariantList playlists() const;
     QVariantList watchHistory() const;
 
@@ -128,6 +149,8 @@ signals:
     void feedResultsChanged();
     void feedPageLoaded(int page, int added);
     void subscriptionsChanged();
+    void subscriptionFeedChanged();
+    void subscriptionsRefreshingChanged();
     void playlistsChanged();
     void playlistItemsChanged(int playlistId);
     void watchHistoryChanged();
@@ -136,6 +159,8 @@ signals:
 private:
     void initializeServices();
     void refreshRecentSearches();
+    // Reads the stored subscription videos and marks the new ones.
+    void reloadSubscriptionFeed();
 
     QString m_appName;
     QString m_version;
@@ -165,4 +190,7 @@ private:
     QVariantMap m_extractedVideo;
     int m_playbackPosition = 0;
     QVariantList m_feedResults;
+    QVariantList m_subscriptionFeed;
+    int m_newSubscriptionCount = 0;
+    bool m_subscriptionsRefreshing = false;
 };

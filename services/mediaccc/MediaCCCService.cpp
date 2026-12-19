@@ -177,6 +177,14 @@ bool MediaCCCService::parseSearch(const QByteArray& payload, QList<SearchResult>
             result.url = QUrl(object.value(QStringLiteral("url")).toString());
         }
         result.thumbnailUrl = QUrl(object.value(QStringLiteral("thumb_url")).toString());
+        // Subscriptions follow a conference: its slug from conference_url.
+        const QString conferenceUrl = object.value(QStringLiteral("conference_url")).toString();
+        const int slash = conferenceUrl.lastIndexOf(QLatin1Char('/'));
+        if (slash >= 0 && slash + 1 < conferenceUrl.size()) {
+            result.channelId = conferenceUrl.mid(slash + 1);
+            result.channelName = result.author;
+            result.channelUrl = QStringLiteral("https://media.ccc.de/c/") + result.channelId;
+        }
         results.append(result);
     }
 

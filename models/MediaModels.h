@@ -75,6 +75,13 @@ struct SearchResult
     QUrl url;
     QUrl thumbnailUrl;
     int durationSeconds = 0;
+    // Who published it, for subscriptions (docs/SUBSCRIPTIONS.md):
+    // YouTube channel ID, PeerTube "name@host", media.ccc conference slug.
+    QString channelId;
+    QString channelName;
+    QString channelUrl;
+    // Unix time in seconds, 0 if unknown (subscription feeds).
+    qint64 publishedAt = 0;
 };
 
 struct Channel

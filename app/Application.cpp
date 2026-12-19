@@ -2,7 +2,9 @@
 
 #include "core/networking/MirrorResolver.h"
 #include "core/playback/StreamSelection.h"
+#include "core/subscriptions/SubscriptionFeeds.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -11,6 +13,7 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <QSet>
+#include <QTimer>
 #include <QUrlQuery>
 #include <algorithm>
 #include <thread>
@@ -83,6 +86,15 @@ FooPipeApplication::FooPipeApplication(QObject* parent)
         setSetting(QStringLiteral("theme"), QStringLiteral("light"));
     }
     refreshRecentSearches();
+    reloadSubscriptionFeed();
+    // New videos of subscribed channels: check a few seconds after the start
+    // if the last check is more than an hour old.
+    QTimer::singleShot(4000, this, [this]() {
+        const qint64 now = QDateTime::currentSecsSinceEpoch();
+        if (now - static_cast<qint64>(subscriptionsCheckedAt()) > 3600) {
+            refreshSubscriptions(true);
+        }
+    });
 }
 
 QString FooPipeApplication::appName() const
@@ -155,6 +167,15 @@ bool FooPipeApplication::setSetting(const QString& key, const QVariant& value)
 {
     if (!m_database.isOpen()) {
         return false;
+    }
+    if (key == QStringLiteral("uiScale")) {
+        // main.cpp needs it before the app (and the database) exists.
+        const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+        QDir().mkpath(dir);
+        QFile file(dir + QStringLiteral("/ui-scale"));
+        if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            file.write(value.toString().toUtf8());
+        }
     }
     return m_database.setSetting(key, value);
 }
@@ -231,6 +252,9 @@ QVariantList FooPipeApplication::search(const QString& serviceId, const QString&
             map.insert(QStringLiteral("url"), result.url.toString());
             map.insert(QStringLiteral("thumbnailUrl"), result.thumbnailUrl.toString());
             map.insert(QStringLiteral("durationSeconds"), result.durationSeconds);
+            map.insert(QStringLiteral("channelId"), result.channelId);
+            map.insert(QStringLiteral("channelName"), result.channelName);
+            map.insert(QStringLiteral("channelUrl"), result.channelUrl);
             results.append(map);
         }
         if (!results.isEmpty()) {
@@ -264,6 +288,9 @@ QVariantList FooPipeApplication::search(const QString& serviceId, const QString&
         map.insert(QStringLiteral("url"), result.url.toString());
         map.insert(QStringLiteral("thumbnailUrl"), result.thumbnailUrl.toString());
         map.insert(QStringLiteral("durationSeconds"), result.durationSeconds);
+        map.insert(QStringLiteral("channelId"), result.channelId);
+        map.insert(QStringLiteral("channelName"), result.channelName);
+        map.insert(QStringLiteral("channelUrl"), result.channelUrl);
         results.append(map);
     }
 
@@ -545,6 +572,178 @@ QVariantList FooPipeApplication::subscriptions() const
     return m_database.subscriptions();
 }
 
+QVariantList FooPipeApplication::subscriptionFeed() const
+{
+    return m_subscriptionFeed;
+}
+
+int FooPipeApplication::newSubscriptionCount() const
+{
+    return m_newSubscriptionCount;
+}
+
+bool FooPipeApplication::subscriptionsRefreshing() const
+{
+    return m_subscriptionsRefreshing;
+}
+
+double FooPipeApplication::subscriptionsCheckedAt() const
+{
+    return getSetting(QStringLiteral("subscriptionsCheckedAt"), 0).toDouble();
+}
+
+bool FooPipeApplication::supportsSubscriptions(const QString& serviceId) const
+{
+    return foopipe::subs::supportsSubscriptions(serviceId);
+}
+
+bool FooPipeApplication::subscribe(const QString& serviceId, const QString& channelId, const QString& name,
+                                   const QString& channelUrl, const QString& thumbnailUrl)
+{
+    if (!foopipe::subs::supportsSubscriptions(serviceId) || channelId.isEmpty()) {
+        return false;
+    }
+    const bool saved = m_database.addSubscription(serviceId, channelId,
+        name.isEmpty() ? channelId : name, channelUrl, thumbnailUrl);
+    if (saved) {
+        emit subscriptionsChanged();
+        refreshSubscriptions(true);
+    }
+    return saved;
+}
+
+bool FooPipeApplication::unsubscribe(const QString& serviceId, const QString& channelId)
+{
+    const bool removed = m_database.removeSubscription(serviceId, channelId);
+    if (removed) {
+        emit subscriptionsChanged();
+        reloadSubscriptionFeed();
+    }
+    return removed;
+}
+
+bool FooPipeApplication::isSubscribed(const QString& serviceId, const QString& channelId) const
+{
+    return m_database.isSubscribed(serviceId, channelId);
+}
+
+void FooPipeApplication::markSubscriptionsSeen()
+{
+    setSetting(QStringLiteral("subscriptionsSeenAt"), QDateTime::currentSecsSinceEpoch());
+    reloadSubscriptionFeed();
+}
+
+void FooPipeApplication::reloadSubscriptionFeed()
+{
+    const qint64 seenAt = getSetting(QStringLiteral("subscriptionsSeenAt"), 0).toLongLong();
+    QVariantList items = m_database.subscriptionItems(200);
+    int newCount = 0;
+    for (QVariant& value : items) {
+        QVariantMap item = value.toMap();
+        // New: published after the last visit and after subscribing (a fresh
+        // subscription doesn't flood the badge with the channel's backlog).
+        const qint64 since = qMax(seenAt, item.value(QStringLiteral("subscribedAt")).toLongLong());
+        const bool isNew = item.value(QStringLiteral("publishedAt")).toLongLong() > since;
+        item.insert(QStringLiteral("isNew"), isNew);
+        if (isNew) {
+            ++newCount;
+        }
+        value = item;
+    }
+    m_subscriptionFeed = items;
+    m_newSubscriptionCount = newCount;
+    emit subscriptionFeedChanged();
+}
+
+void FooPipeApplication::refreshSubscriptions(bool force)
+{
+    if (m_subscriptionsRefreshing) {
+        return;
+    }
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    if (!force && now - static_cast<qint64>(subscriptionsCheckedAt()) < 15 * 60) {
+        return;
+    }
+    const QVariantList channels = m_database.subscriptions();
+    if (channels.isEmpty()) {
+        return;
+    }
+    m_subscriptionsRefreshing = true;
+    emit subscriptionsRefreshingChanged();
+
+    // Network in a worker thread; the database is written on this thread
+    // (SQLite connections are not shared between threads).
+    std::thread([this, channels]() {
+        QVariantList results;
+        for (const QVariant& value : channels) {
+            const QVariantMap channel = value.toMap();
+            const QString serviceId = channel.value(QStringLiteral("serviceId")).toString();
+            const QString channelId = channel.value(QStringLiteral("channelId")).toString();
+            QVariantMap outcome;
+            outcome.insert(QStringLiteral("serviceId"), serviceId);
+            outcome.insert(QStringLiteral("channelId"), channelId);
+
+            const QUrl url = foopipe::subs::feedUrl(serviceId, channelId);
+            QString error;
+            QVariantList items;
+            if (url.isEmpty()) {
+                error = QStringLiteral("Not supported");
+            } else {
+                HttpClient client;
+                const HttpRequestResult response = client.fetch(url, {}, 10000);
+                QList<SearchResult> parsed;
+                if (!response.ok) {
+                    error = response.errorString.isEmpty()
+                        ? QStringLiteral("HTTP %1").arg(response.statusCode) : response.errorString;
+                } else if (!foopipe::subs::parseFeed(serviceId, channelId, response.body, parsed)) {
+                    error = QStringLiteral("Could not read the feed");
+                } else {
+                    for (const SearchResult& result : parsed) {
+                        QVariantMap item;
+                        item.insert(QStringLiteral("mediaId"), result.id);
+                        item.insert(QStringLiteral("title"), result.title);
+                        item.insert(QStringLiteral("author"), result.author);
+                        item.insert(QStringLiteral("url"), result.url.toString());
+                        item.insert(QStringLiteral("thumbnailUrl"), result.thumbnailUrl.toString());
+                        item.insert(QStringLiteral("durationSeconds"), result.durationSeconds);
+                        item.insert(QStringLiteral("publishedAt"), result.publishedAt);
+                        items.append(item);
+                    }
+                }
+            }
+            outcome.insert(QStringLiteral("error"), error);
+            outcome.insert(QStringLiteral("items"), items);
+            results.append(outcome);
+        }
+
+        QMetaObject::invokeMethod(this, [this, results]() {
+            const qint64 checkedAt = QDateTime::currentSecsSinceEpoch();
+            int failed = 0;
+            for (const QVariant& value : results) {
+                const QVariantMap outcome = value.toMap();
+                const QString serviceId = outcome.value(QStringLiteral("serviceId")).toString();
+                const QString channelId = outcome.value(QStringLiteral("channelId")).toString();
+                const QString error = outcome.value(QStringLiteral("error")).toString();
+                if (error.isEmpty()) {
+                    m_database.storeSubscriptionItems(serviceId, channelId,
+                        outcome.value(QStringLiteral("items")).toList());
+                } else {
+                    ++failed;
+                }
+                m_database.setSubscriptionChecked(serviceId, channelId, checkedAt, error);
+            }
+            setSetting(QStringLiteral("subscriptionsCheckedAt"), checkedAt);
+            m_subscriptionsRefreshing = false;
+            emit subscriptionsRefreshingChanged();
+            emit subscriptionsChanged();
+            reloadSubscriptionFeed();
+            if (failed > 0) {
+                setStatus(QStringLiteral("%1 of %2 subscriptions could not be updated").arg(failed).arg(results.size()));
+            }
+        }, Qt::QueuedConnection);
+    }).detach();
+}
+
 QVariantList FooPipeApplication::playlists() const
 {
     return m_database.playlists();
@@ -748,6 +947,9 @@ void FooPipeApplication::searchAsync(const QString& serviceId, const QString& qu
                     map.insert(QStringLiteral("url"), result.url.toString());
                     map.insert(QStringLiteral("thumbnailUrl"), result.thumbnailUrl.toString());
                     map.insert(QStringLiteral("durationSeconds"), result.durationSeconds);
+                    map.insert(QStringLiteral("channelId"), result.channelId);
+                    map.insert(QStringLiteral("channelName"), result.channelName);
+                    map.insert(QStringLiteral("channelUrl"), result.channelUrl);
                     results.append(map);
                 }
             }
@@ -769,6 +971,9 @@ void FooPipeApplication::searchAsync(const QString& serviceId, const QString& qu
                             map.insert(QStringLiteral("url"), result.url.toString());
                             map.insert(QStringLiteral("thumbnailUrl"), result.thumbnailUrl.toString());
                             map.insert(QStringLiteral("durationSeconds"), result.durationSeconds);
+                            map.insert(QStringLiteral("channelId"), result.channelId);
+                            map.insert(QStringLiteral("channelName"), result.channelName);
+                            map.insert(QStringLiteral("channelUrl"), result.channelUrl);
                             results.append(map);
                         }
                     } else if (!response.ok) {

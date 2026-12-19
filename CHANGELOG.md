@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **New design for every screen size** (docs/UI_DESIGN.md): phone upright,
+  phone on its side (navigation rail, video left and controls right),
+  tablet upright (card grid), tablet on its side (grid plus a panel for the
+  selected video) and computer monitors (wide navigation, up to six
+  columns). Calmer look: flat cards, round icon buttons, consistent
+  spacing; no more cut-off buttons. Phones on their side used to get the
+  tablet layout with the bottom bar off screen.
+- **Mini player** above the navigation while something plays on another
+  page; autoplay no longer pulls the player to the front.
+- **Up next** list in the player; « / » for previous/next.
+- **Subscriptions** (docs/SUBSCRIPTIONS.md): follow YouTube channels,
+  PeerTube channels and media.ccc.de conferences. The Subscriptions page
+  shows their latest videos with NEW badges, filters by channel, and the
+  navigation shows how many are new.
+- **Monitors:** FooPipe follows the system's display scaling (e.g. 200 % on
+  UHD); Settings › Appearance › Interface size adds 125–200 %.
+- The info line also recognises older media.ccc talks served from a mirror.
 - When nothing starts although this device has played videos before, or not
   even the sound starts, FooPipe says that the sound service has
   probably stopped and that a restart helps, instead of blaming the video.
