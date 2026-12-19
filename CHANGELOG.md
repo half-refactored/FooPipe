@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- When nothing starts although this device has played videos before, or not
+  even the sound starts, FooPipe says that the sound service has
+  probably stopped and that a restart helps, instead of blaming the video.
+  (Seen on a Pixel 3a XL after PulseAudio crashed: media-hub kept using the
+  dead instance and no app could play anything.)
+
 ## 0.1.31 – ready for the OpenStore
 
 - The click now targets Ubuntu Touch 24.04 (`ubuntu-touch-24.04-1.x`,

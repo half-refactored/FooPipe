@@ -272,6 +272,7 @@ don't do anything yet.
 |---|---|
 | A video loads forever | Wait 20 seconds. Then tap **■ Stop** and **▶ Play** again. Check that you're online. |
 | *No playable stream found* | Some videos (age-restricted, live streams, members-only) can't be played. Try another video. |
+| Nothing plays any more, not even audio only, and other apps are silent too | The phone's sound service has stopped. FooPipe then says *Restart the device*. Restart the phone or tablet and try again. |
 | Sound but a black picture | Leave the player page and come back, or tap Stop and Play. |
 | The picture stands still but the time keeps running | The app was hidden while playing. Switch to another app and back. |
 | The app doesn't react | Close it in the app switcher (swipe the card up) and start it again from the app drawer. |
