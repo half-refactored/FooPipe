@@ -1641,7 +1641,11 @@ ApplicationWindow {
             id: navigationRail
             visible: useRail && !playerFullScreen
             Layout.fillHeight: true
-            Layout.preferredWidth: isDesktopLayout ? 220 : (layoutMode === "phoneLandscape" ? 68 : 84)
+            Layout.preferredWidth: isDesktopLayout ? 220 : (layoutMode === "phoneLandscape" ? 80 : 84)
+            // Phones on their side have ~320 px: entries share the height.
+            readonly property int itemHeight: layoutMode === "phoneLandscape"
+                ? Math.min(52, Math.floor((height - 2 * space2) / (navigationItems.length + (playerBusy ? 1 : 0))))
+                : 64
             color: surfaceBackground
 
             Rectangle {
@@ -1722,7 +1726,7 @@ ApplicationWindow {
                     model: isDesktopLayout ? [] : navigationItems
                     delegate: ItemDelegate {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: layoutMode === "phoneLandscape" ? 52 : 64
+                        Layout.preferredHeight: navigationRail.itemHeight
                         onClicked: activeView = modelData.view
                         contentItem: Column {
                             spacing: 2
@@ -1774,7 +1778,7 @@ ApplicationWindow {
                 // Now playing: back to the player.
                 ItemDelegate {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: layoutMode === "phoneLandscape" ? 52 : 64
+                    Layout.preferredHeight: navigationRail.itemHeight
                     visible: playerBusy
                     onClicked: activeView = 6
                     contentItem: Column {
