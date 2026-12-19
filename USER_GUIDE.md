@@ -5,8 +5,16 @@ YouTube, SoundCloud, PeerTube, Bandcamp and media.ccc.de on your Ubuntu
 Touch phone. It needs no Google account, shows no ads and keeps everything
 it remembers (history, playlists, downloads) on your phone.
 
-This guide was written for FooPipe 0.1.31 on a Pixel 3a XL with Ubuntu Touch
-24.04. Other phones look the same, apart from the screen size.
+This guide was written for FooPipe 0.2.0 on a Pixel 3a XL with Ubuntu Touch
+24.04. FooPipe adapts to the screen:
+
+- **Phone upright:** list of results, navigation at the bottom.
+- **Phone on its side:** two columns, navigation on the left, the player
+  with the video on the left and the controls on the right.
+- **Tablet:** a grid of large pictures; on its side the selected video
+  opens in a panel on the right.
+- **Computer monitor:** a wider navigation with labels and up to six
+  columns. FooPipe follows the system's display scaling.
 
 <p align="center">
   <img src="docs/screenshots/feed.png" width="200" alt="Feed">
@@ -28,10 +36,11 @@ This guide was written for FooPipe 0.1.31 on a Pixel 3a XL with Ubuntu Touch
 2. [Watching](#2-watching)
 3. [Downloading](#3-downloading)
 4. [Playlists](#4-playlists)
-5. [History](#5-history)
-6. [Settings](#6-settings)
-7. [Good to know](#7-good-to-know)
-8. [When something goes wrong](#8-when-something-goes-wrong)
+5. [Subscriptions](#5-subscriptions)
+6. [History](#6-history)
+7. [Settings](#7-settings)
+8. [Good to know](#8-good-to-know)
+9. [When something goes wrong](#9-when-something-goes-wrong)
 
 ---
 
@@ -96,8 +105,10 @@ first one and plays the one you chose last.
 | **−10s / +10s** | Jumps 10 seconds back or forward. |
 | **■ Stop** | Stops playback and goes back to 0:00. Also cancels a video that is still loading. |
 | Slider | Drag and let go to jump to that point. |
-| **Full screen** (top right of the video) | Hides everything except the video, including the phone's status bar. |
-| **Back** | Back to the feed. Playback continues. |
+| **« / »** | Previous item (in a playlist) / next item: the next playlist item or feed result. |
+| **⛶ Full screen** (top right of the video) | Hides everything except the video, including the phone's status bar. |
+| **‹** (top left of the video) | Back to the feed. Playback continues; the **mini player** above the navigation shows what plays, with a pause button. Tap it to return. |
+| **♥ Subscribe** | Follows the channel (see [Subscriptions](#5-subscriptions)). |
 | **+ Playlist** | Adds what's playing to a playlist (see [Playlists](#4-playlists)). |
 | **↓ Download** | Downloads what's playing (see [Downloading](#3-downloading)). |
 | **Autoplay** switch | Whether the next video starts by itself when one ends (see below). |
@@ -115,8 +126,9 @@ With **Autoplay on**, when a video ends FooPipe plays the next one by itself:
 - in a playlist, the next item;
 - otherwise, the next result in the feed list.
 
-The **Autoplay** switch below the buttons shows *Up next: …*, the one that
-will play. Tap the switch (or its text) to turn autoplay off; playback then
+The **Up next** list below the player shows what will play; tap an entry
+to play it right away. When autoplay starts the next video while you are on
+another page, you stay there – the mini player shows the new video. Tap the switch (or its text) to turn autoplay off; playback then
 stops at the end of each video. The same switch is in Settings as **Autoplay next item**. Autoplay is
 on until you turn it off.
 
@@ -204,7 +216,35 @@ playback.
 
 ---
 
-## 5. History
+## 5. Subscriptions
+
+Follow a channel and see its new videos in one place – without an account.
+
+| Service | You follow |
+|---|---|
+| YouTube | the channel |
+| PeerTube | the video channel |
+| media.ccc.de | the conference (e.g. NooK 2026, 39C3) |
+
+SoundCloud and Bandcamp can't be followed yet.
+
+**Subscribe:** select a video and tap **♥ Subscribe to …** on its card (or
+in the player). Tap **✓ Subscribed: …** again to unsubscribe.
+
+**The Subscriptions page** shows the latest videos of all channels, newest
+first. Videos you haven't seen yet have a **NEW** badge, and the number of
+new videos appears on **♥ Subscriptions** in the navigation. The row of
+chips at the top filters by channel; a chosen channel shows **Unsubscribe**
+and a ⚠ if it couldn't be updated last time.
+
+FooPipe checks for new videos when it starts (if the last check is more
+than an hour old), when you open the page (after 15 minutes) and when you
+tap **↻**. It asks each service directly; see [PRIVACY.md](PRIVACY.md).
+When you leave the page, everything shown counts as seen.
+
+---
+
+## 6. History
 
 <img src="docs/screenshots/library.png" width="200" align="right" alt="Library page">
 
@@ -225,17 +265,18 @@ it.
 - Tap one to search for it again.
 - **✕** removes one, **Clear all** removes them all.
 
-You can stop FooPipe from keeping either history in [Settings](#6-settings).
+You can stop FooPipe from keeping either history in [Settings](#7-settings).
 
 ---
 
-## 6. Settings
+## 7. Settings
 
-Open the settings with the round **S** button at the top right.
+Open the settings with the **⚙** button at the top right (in landscape:
+**Settings** in the navigation on the left).
 
 | Setting | What it does |
 |---|---|
-| **Appearance** | Light, Dark or True Black (saves battery on OLED screens such as the Pixel 3a XL's). |
+| **Appearance** | Light, Dark or True Black (saves battery on OLED screens such as the Pixel 3a XL's). On a computer also **Interface size** (125–200 %), applied after a restart. |
 | **Content → default service** | Which service is selected when FooPipe starts. |
 | **Autoplay next item** | Same as the **Autoplay** switch in the player. |
 | **Save watch history** | Turn off to stop recording what you watch. |
@@ -247,7 +288,7 @@ don't do anything yet.
 
 ---
 
-## 7. Good to know
+## 8. Good to know
 
 - **Video quality is 360p.** Ubuntu Touch's video player can only play
   YouTube videos that have sound and picture in one stream, and YouTube only
@@ -266,12 +307,13 @@ don't do anything yet.
 
 ---
 
-## 8. When something goes wrong
+## 9. When something goes wrong
 
 | Problem | What to try |
 |---|---|
 | A video loads forever | Wait 20 seconds. Then tap **■ Stop** and **▶ Play** again. Check that you're online. |
 | *No playable stream found* | Some videos (age-restricted, live streams, members-only) can't be played. Try another video. |
+| Nothing plays any more, not even audio only, and other apps are silent too | The phone's sound service has stopped. FooPipe then says *Restart the device*. Restart the phone or tablet and try again. |
 | Sound but a black picture | Leave the player page and come back, or tap Stop and Play. |
 | The picture stands still but the time keeps running | The app was hidden while playing. Switch to another app and back. |
 | The app doesn't react | Close it in the app switcher (swipe the card up) and start it again from the app drawer. |
@@ -279,7 +321,7 @@ don't do anything yet.
 | SoundCloud download not possible | Many SoundCloud tracks are only offered as streaming playlists, which can't be saved as a file. |
 
 To find out which version you have, look at the name in the app drawer
-(for example *FooPipe 0.1.31*) or open Settings.
+(for example *FooPipe 0.2.0*) or open Settings.
 
 To report a problem, open an issue on the project's GitHub page. Say which
 phone and FooPipe version you use and what you tapped before it went wrong.

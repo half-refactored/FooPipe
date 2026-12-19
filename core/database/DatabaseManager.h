@@ -23,9 +23,24 @@ public:
     bool removeSearchHistory(const QString& query);
     bool clearSearchHistory();
 
-    bool addSubscription(const QString& serviceId, const QString& channelId, const QString& name);
+    bool addSubscription(const QString& serviceId, const QString& channelId, const QString& name,
+                         const QString& channelUrl = QString(), const QString& thumbnailUrl = QString());
+    // serviceId, channelId, name, channelUrl, thumbnailUrl, addedAt,
+    // lastCheckedAt, lastError; sorted by name.
     QVariantList subscriptions() const;
+    bool isSubscribed(const QString& serviceId, const QString& channelId) const;
+    // Also removes the channel's stored videos.
     bool removeSubscription(const QString& serviceId, const QString& channelId);
+    bool setSubscriptionChecked(const QString& serviceId, const QString& channelId,
+                                qint64 checkedAt, const QString& error);
+    // Stores a channel's latest videos (items: mediaId, title, author, url,
+    // thumbnailUrl, durationSeconds, publishedAt) and keeps the newest
+    // "keep" per channel.
+    bool storeSubscriptionItems(const QString& serviceId, const QString& channelId,
+                                const QVariantList& items, int keep = 30);
+    // Videos of all subscribed channels, newest first, with the channel's
+    // name and addedAt.
+    QVariantList subscriptionItems(int limit = 200) const;
 
     bool createPlaylist(const QString& name);
     // id, name and itemCount of every playlist, newest first.

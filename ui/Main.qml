@@ -8,8 +8,11 @@ ApplicationWindow {
     id: root
     width: 1100
     height: 720
-    minimumWidth: 320
-    minimumHeight: 480
+    minimumWidth: 280
+    // Phones in landscape offer ~320 px of height; a larger minimum made
+    // Lomiri enlarge the window past the screen (tablet layout, bottom bar
+    // off screen).
+    minimumHeight: 240
     visible: true
     title: foopipeApp.appName + " " + foopipeApp.version
     color: pageBackground
@@ -26,6 +29,61 @@ ApplicationWindow {
     readonly property bool isExpanded: width >= expandedMinWidth
     readonly property string layoutClass: isCompact ? "compact" : (isExpanded ? "expanded" : "medium")
 
+    // The four layouts of docs/UI_DESIGN.md, from width and height.
+    // "desktop" (monitors, >= 1440 px wide) extends tablet landscape;
+    // notebooks (1024-1439) use tablet landscape.
+    readonly property string layoutMode: width < 520 ? "phonePortrait"
+        : (height < 480 ? "phoneLandscape"
+        : (width >= 1440 ? "desktop"
+        : (width >= 1024 ? "tabletLandscape" : "tabletPortrait")))
+    readonly property bool isDesktopLayout: layoutMode === "desktop"
+    // Landscape: navigation rail on the left instead of the bottom bar;
+    // on monitors a wider rail with labels next to the icons.
+    readonly property bool useRail: layoutMode === "phoneLandscape" || layoutMode === "tabletLandscape" || isDesktopLayout
+    readonly property bool useSidePanel: layoutMode === "tabletLandscape" || isDesktopLayout
+    onLayoutModeChanged: console.log("FooPipe layout:", layoutMode, width + "x" + height,
+                                      "screen", Screen.width + "x" + Screen.height, "dpr", Screen.devicePixelRatio)
+    readonly property bool playerSideBySide: !playerFullScreen && useRail
+
+    // Design tokens.
+    readonly property int space1: 4
+    readonly property int space2: 8
+    readonly property int space3: 12
+    readonly property int space4: 16
+    readonly property int space5: 24
+    readonly property int radiusCard: 12
+    readonly property int radiusSheet: 20
+    // Player controls; a little smaller on a phone on its side.
+    readonly property int controlSize: layoutMode === "phoneLandscape" ? 40 : 44
+    readonly property int pageMargin: layoutMode === "phonePortrait" || layoutMode === "phoneLandscape" ? 12
+        : (isDesktopLayout ? 32 : 24)
+    // Lists and settings never grow wider than 960 px (1200 on monitors).
+    readonly property int contentWidth: Math.min(isDesktopLayout ? 1200 : 960, root.width
+        - (useRail && !playerFullScreen ? navigationRail.width : 0) - 2 * pageMargin)
+
+    readonly property var navigationItems: [
+        { label: "Feed", icon: "\u2302", view: 0 },
+        { label: "Downloads", icon: "\u2193", view: 1 },
+        { label: "Subscriptions", icon: "\u2665", view: 2 },
+        { label: "Playlists", icon: "\u25a4", view: 3 },
+        { label: "Library", icon: "\u25f7", view: 4 },
+        { label: "Settings", icon: "\u2699", view: 5 }
+    ]
+
+    function serviceDisplayName(serviceId) {
+        const catalog = foopipeApp.serviceCatalog
+        for (let i = 0; i < catalog.length; ++i)
+            if (catalog[i].id === serviceId)
+                return catalog[i].name
+        return serviceId
+    }
+    function serviceShortName(serviceId) {
+        if (serviceId === "youtube") return "YouTube"
+        if (serviceId === "youtube_music") return "YT Music"
+        if (serviceId === "mediaccc") return "media.ccc"
+        return serviceDisplayName(serviceId)
+    }
+
     property string themeMode: foopipeApp.getSetting("theme", "light").toString()
     property bool isTrueBlack: themeMode === "true_black"
     property bool isDarkTheme: themeMode === "dark" || isTrueBlack
@@ -34,6 +92,7 @@ ApplicationWindow {
     property color panelBackground: isTrueBlack ? "#000000" : (isDarkTheme ? "#18212f" : "#f8faf9")
     property color primaryText: isDarkTheme ? "#f8fafc" : "#172126"
     property color secondaryText: isDarkTheme ? "#cbd5e1" : "#65766f"
+    property color outlineColor: isDarkTheme ? "#334155" : "#dde6e1"
 
     property var searchResults: []
     property var selectedResult: null
@@ -162,26 +221,33 @@ ApplicationWindow {
         }
     }
 
+    // Where the playing video was started: "feed" or "subscriptions".
+    // Up next and autoplay continue in that list.
+    property string playContext: "feed"
+    readonly property var contextResults: playContext === "subscriptions" ? filteredSubscriptionFeed : searchResults
+
     // What autoplay would play next, or null.
     function upNext() {
         if (queueActive)
             return playQueueIndex + 1 < playQueue.length ? playQueue[playQueueIndex + 1] : null
-        for (let i = 0; i < searchResults.length; ++i) {
-            if (searchResults[i].id === loadedMediaId)
-                return i + 1 < searchResults.length ? searchResults[i + 1] : null
+        const list = contextResults
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].id === loadedMediaId)
+                return i + 1 < list.length ? list[i + 1] : null
         }
         return null
     }
 
     function playNextAutomatically() {
+        const stayHere = activeView !== 6
         if (queueActive) {
-            playQueueAt(playQueueIndex + 1)
+            playQueueAt(playQueueIndex + 1, stayHere)
             return
         }
         const next = upNext()
         if (next) {
             selectedResult = next
-            playSelected()
+            playSelected(false, stayHere)
         }
     }
 
@@ -219,20 +285,28 @@ ApplicationWindow {
         return result && result.serviceId ? result.serviceId : selectedService
     }
 
-    function playSelected(keepQueue) {
+    // stayHere: autoplay while another page is open keeps that page (the
+    // mini player shows what plays) instead of pulling the player up.
+    function playSelected(keepQueue, stayHere) {
         if (!selectedResult)
             return
         videoFailed = false
+        mediaServiceStuck = false
         audioFallbackTried = false
 
         if (!keepQueue)
             clearQueue()
+        // Autoplay keeps the list it was started from.
+        if (activeView === 0 || activeView === 2)
+            playContext = activeView === 2 ? "subscriptions" : "feed"
         selectedWatchMediaId = selectedResult.id
         watchServiceId = mediaService(selectedResult)
         awaitingPlayback = true
         loadedMediaId = selectedResult.id
         loadedTitle = selectedResult.title || ""
-        activeView = 6
+        loadedResult = selectedResult
+        if (!stayHere)
+            activeView = 6
         foopipeApp.playMediaAsync(mediaService(selectedResult), selectedResult.id, selectedResult.url)
     }
 
@@ -259,12 +333,12 @@ ApplicationWindow {
         playQueueAt(startIndex || 0)
     }
 
-    function playQueueAt(index) {
+    function playQueueAt(index, stayHere) {
         if (index < 0 || index >= playQueue.length)
             return
         playQueueIndex = index
         selectedResult = playQueue[index]
-        playSelected(true)
+        playSelected(true, stayHere)
     }
 
     // Keep the queue in step when the playing playlist is edited.
@@ -368,8 +442,12 @@ ApplicationWindow {
             return false
         if (source === streamUrl)
             return true
-        const events = streamUrl.indexOf("/events/")
-        return events > 0 && source.endsWith(streamUrl.substring(events))
+        // A mirror serves the CDN's path, sometimes below a prefix
+        // (e.g. /projects/media.ccc.de/events/... or /contributors/...).
+        const scheme = streamUrl.indexOf("://")
+        const pathStart = scheme > 0 ? streamUrl.indexOf("/", scheme + 3) : -1
+        const path = pathStart > 0 ? streamUrl.substring(pathStart) : ""
+        return path.length > 1 && source.endsWith(path)
     }
 
     function playbackDetails() {
@@ -495,6 +573,34 @@ ApplicationWindow {
     // Which media is loaded in the player (feed id or local file path).
     property string loadedMediaId: ""
     property string loadedTitle: ""
+    // The result loaded in the player (title, picture, author for the
+    // player page and the mini player, independent of the selection).
+    property var loadedResult: null
+    readonly property string loadedThumbnail: loadedResult && loadedResult.thumbnailUrl ? loadedResult.thumbnailUrl : ""
+    readonly property string loadedAuthor: loadedResult ? (loadedResult.author || "") : ""
+
+    // Up next in the player: the next playlist items, or the next results.
+    readonly property var upNextItems: {
+        const items = []
+        if (queueActive) {
+            for (let i = playQueueIndex + 1; i < playQueue.length && items.length < 8; ++i)
+                items.push({ item: playQueue[i], queueIndex: i })
+            return items
+        }
+        const list = contextResults
+        let start = -1
+        for (let j = 0; j < list.length; ++j) {
+            if (list[j].id === loadedMediaId) {
+                start = j
+                break
+            }
+        }
+        if (start < 0)
+            return items
+        for (let k = start + 1; k < list.length && items.length < 8; ++k)
+            items.push({ item: list[k], queueIndex: -1 })
+        return items
+    }
     // Something is loaded in the player (playing, paused or loading).
     readonly property bool playerBusy: loadedMediaId.length > 0
         && (mediaPlayer.playbackState !== MediaPlayer.StoppedState || foopipeApp.workInProgress)
@@ -593,6 +699,7 @@ ApplicationWindow {
         selectedWatchMediaId = ""
         loadedMediaId = file.path
         loadedTitle = title
+        loadedResult = selectedResult
         awaitingPlayback = true
         activeView = 6
         foopipeApp.playLocalFile(file.path)
@@ -624,7 +731,88 @@ ApplicationWindow {
         }
     }
 
+    // ---- Subscriptions (docs/SUBSCRIPTIONS.md) ----
+    // "" = all channels, else "serviceId/channelId".
+    property string subscriptionFilter: ""
+    // Bumped when subscriptions change, so isSubscribedTo() re-evaluates.
+    property int subscriptionsRevision: 0
+    property int previousView: 0
+    readonly property var selectedChannel: {
+        if (subscriptionFilter.length === 0)
+            return null
+        const channels = foopipeApp.subscriptions
+        for (let i = 0; i < channels.length; ++i)
+            if (channels[i].serviceId + "/" + channels[i].channelId === subscriptionFilter)
+                return channels[i]
+        return null
+    }
+    readonly property var filteredSubscriptionFeed: subscriptionFilter.length === 0
+        ? foopipeApp.subscriptionFeed
+        : foopipeApp.subscriptionFeed.filter(function(item) {
+              return item.serviceId + "/" + item.channelId === subscriptionFilter
+          })
+
+    function newCountFor(key) {
+        let count = 0
+        const items = foopipeApp.subscriptionFeed
+        for (let i = 0; i < items.length; ++i)
+            if (items[i].isNew && (key.length === 0 || items[i].serviceId + "/" + items[i].channelId === key))
+                ++count
+        return count
+    }
+    function canSubscribe(result) {
+        return result !== null && result !== undefined && !result.local
+            && (result.channelId || "").length > 0
+            && foopipeApp.supportsSubscriptions(mediaService(result))
+    }
+    function isSubscribedTo(result) {
+        subscriptionsRevision // re-evaluate when subscriptions change
+        return canSubscribe(result) && foopipeApp.isSubscribed(mediaService(result), result.channelId)
+    }
+    function channelLabel(result) {
+        return result ? (result.channelName || result.author || result.channelId || "") : ""
+    }
+    function toggleSubscription(result) {
+        if (!canSubscribe(result))
+            return
+        const name = channelLabel(result)
+        if (isSubscribedTo(result)) {
+            if (foopipeApp.unsubscribe(mediaService(result), result.channelId))
+                showToast("Unsubscribed from " + name)
+        } else if (foopipeApp.subscribe(mediaService(result), result.channelId, name,
+                                        result.channelUrl || "", "")) {
+            showToast("\u2665 Subscribed to " + name + ". New videos appear under Subscriptions.")
+        }
+    }
+    // "5 min ago", "yesterday", "3 days ago" for Unix seconds.
+    function timeAgo(seconds) {
+        if (!(seconds > 0))
+            return ""
+        const delta = Math.max(0, Date.now() / 1000 - seconds)
+        if (delta < 90) return "just now"
+        if (delta < 3600) return Math.round(delta / 60) + " min ago"
+        if (delta < 86400) return Math.round(delta / 3600) + " h ago"
+        const days = Math.floor(delta / 86400)
+        if (days === 1) return "yesterday"
+        if (days < 30) return days + " days ago"
+        if (days < 365) return Math.floor(days / 30) + " months ago"
+        return Math.floor(days / 365) + " years ago"
+    }
+    Connections {
+        target: foopipeApp
+        function onSubscriptionsChanged() { subscriptionsRevision += 1 }
+    }
+
     onActiveViewChanged: {
+        // Leaving Subscriptions: what was shown no longer counts as new.
+        if (previousView === 2 && activeView !== 2)
+            foopipeApp.markSubscriptionsSeen()
+        if (activeView === 2)
+            foopipeApp.refreshSubscriptions(false)
+        // The selection belongs to the list it was made in.
+        if ((previousView === 0 && activeView === 2) || (previousView === 2 && activeView === 0))
+            selectedResult = null
+        previousView = activeView
         if (activeView === 1)
             refreshSavedFiles()
         if (activeView !== 6 && playerFullScreen)
@@ -832,12 +1020,605 @@ ApplicationWindow {
         runSearch()
     }
 
+    // Developer previews (app/main.cpp, scripts/ui-screenshots.sh).
+    readonly property var previewOptions: typeof devOptions !== "undefined" ? devOptions : ({})
+    Connections {
+        target: foopipeApp
+        enabled: previewOptions.select === true
+        function onFeedResultsChanged() {
+            if (selectedResult === null && foopipeApp.feedResults.length > 0)
+                selectedResult = foopipeApp.feedResults[0]
+        }
+    }
+
     Component.onCompleted: {
+        if (previewOptions.width > 0) {
+            root.width = previewOptions.width
+            root.height = previewOptions.height
+        }
+        if (previewOptions.view > 0)
+            activeView = previewOptions.view
         themeMode = foopipeApp.getSetting("theme", "light").toString()
         selectedService = foopipeApp.getSetting("activeService", "youtube").toString()
         searchInput.text = defaultFeedQuery(selectedService)
         runSearch()
     }
+
+    // ---------------------------------------------------------------
+    // Reusable pieces (docs/UI_DESIGN.md §3)
+    // ---------------------------------------------------------------
+
+    // Round icon button with a fixed size, for row actions and player
+    // controls. "filled" marks the main action.
+    component IconButton: AbstractButton {
+        id: iconButton
+        property string glyph: ""
+        property bool filled: false
+        property int size: 44
+        implicitWidth: size
+        implicitHeight: size
+        Layout.preferredWidth: size
+        Layout.preferredHeight: size
+        contentItem: Text {
+            text: iconButton.glyph
+            color: iconButton.filled ? "#ffffff" : primaryText
+            font.pixelSize: Math.round(iconButton.size * 0.38)
+            font.bold: true
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: width / 2
+            opacity: iconButton.enabled ? 1.0 : 0.35
+            color: iconButton.filled
+                ? (iconButton.down ? Qt.darker(serviceAccent, 1.2) : serviceAccent)
+                : (iconButton.down ? serviceAccentSoft : surfaceBackground)
+            border.width: iconButton.filled ? 0 : 1
+            border.color: outlineColor
+        }
+    }
+
+    // Page heading with an optional action on the right.
+    component PageTitle: RowLayout {
+        property alias text: pageTitleText.text
+        Layout.fillWidth: true
+        spacing: space2
+        Text {
+            id: pageTitleText
+            Layout.fillWidth: true
+            color: primaryText
+            font.pixelSize: 20
+            font.bold: true
+            elide: Text.ElideRight
+        }
+    }
+
+    // One row for downloads, playlists and history: picture or symbol, two
+    // lines of text, and icon buttons on the right (children of the row).
+    component ListRow: Rectangle {
+        id: listRow
+        property string title: ""
+        property string subtitle: ""
+        property string thumbnail: ""
+        property string symbol: ""
+        property bool highlighted: false
+        // What the row shows (a playlist item, history entry, search text).
+        // Delegates set this instead of declaring their own properties: in
+        // Qt 5.15 an inline-component instance with its own properties puts
+        // its children into the wrong parent.
+        property var entry: ({})
+        default property alias trailing: trailingButtons.data
+        signal tapped()
+        implicitHeight: 72
+        radius: radiusCard
+        color: highlighted ? serviceAccentSoft : surfaceBackground
+        border.width: highlighted ? 2 : 1
+        border.color: highlighted ? serviceAccent : outlineColor
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: listRow.tapped()
+        }
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: space3
+            anchors.rightMargin: space2
+            spacing: space3
+            Rectangle {
+                visible: listRow.thumbnail.length > 0 || listRow.symbol.length > 0
+                Layout.preferredWidth: listRow.thumbnail.length > 0 ? 80 : 44
+                Layout.preferredHeight: listRow.thumbnail.length > 0 ? 45 : 44
+                radius: listRow.thumbnail.length > 0 ? 8 : 22
+                color: serviceAccentSoft
+                clip: true
+                Image {
+                    anchors.fill: parent
+                    source: listRow.thumbnail
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    visible: status === Image.Ready
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: listRow.thumbnail.length === 0
+                    text: listRow.symbol
+                    color: serviceAccent
+                    font.pixelSize: 18
+                    font.bold: true
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text {
+                    Layout.fillWidth: true
+                    text: listRow.title
+                    color: listRow.highlighted && isDarkTheme ? "#111827" : primaryText
+                    font.pixelSize: 14
+                    font.bold: true
+                    elide: Text.ElideRight
+                    maximumLineCount: 2
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    text: listRow.subtitle
+                    color: listRow.highlighted && isDarkTheme ? "#334155" : secondaryText
+                    font.pixelSize: 12
+                    elide: Text.ElideRight
+                }
+            }
+            RowLayout {
+                id: trailingButtons
+                spacing: space1
+            }
+        }
+    }
+
+    // A labelled group of settings.
+    component SettingsGroup: Rectangle {
+        id: settingsGroup
+        property alias title: settingsGroupTitle.text
+        default property alias content: settingsGroupColumn.data
+        Layout.fillWidth: true
+        Layout.alignment: Qt.AlignTop
+        implicitHeight: settingsGroupColumn.implicitHeight + 2 * space4
+        radius: radiusCard
+        color: surfaceBackground
+        border.color: outlineColor
+        ColumnLayout {
+            id: settingsGroupColumn
+            x: space4
+            y: space4
+            width: settingsGroup.width - 2 * space4
+            spacing: space2
+            Text {
+                id: settingsGroupTitle
+                color: primaryText
+                font.bold: true
+                font.pixelSize: 16
+            }
+        }
+    }
+
+    component SettingSwitch: Switch {
+        id: settingSwitch
+        Layout.fillWidth: true
+        contentItem: Text {
+            text: settingSwitch.text
+            color: primaryText
+            leftPadding: settingSwitch.indicator.width + 8
+            verticalAlignment: Text.AlignVCenter
+            wrapMode: Text.WordWrap
+        }
+    }
+
+    component SettingCombo: ComboBox {
+        Layout.fillWidth: true
+        palette.text: primaryText
+        palette.button: surfaceBackground
+        palette.buttonText: primaryText
+        palette.base: surfaceBackground
+        palette.highlight: serviceAccent
+        background: Rectangle { radius: 8; color: surfaceBackground; border.color: outlineColor }
+    }
+
+    // The selected result: picture, title, state and its actions. Used as
+    // a bottom sheet (phones, tablet portrait) and as the side panel
+    // (tablet landscape, "large").
+    component SelectionDetails: ColumnLayout {
+        id: selectionDetails
+        property bool large: false
+        spacing: space3
+
+        Rectangle {
+            visible: selectionDetails.large
+            Layout.fillWidth: true
+            Layout.preferredHeight: width * 9 / 16
+            radius: radiusCard
+            color: "#111827"
+            clip: true
+            Image {
+                anchors.fill: parent
+                source: selectedResult && selectedResult.thumbnailUrl ? selectedResult.thumbnailUrl : ""
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: space3
+            Rectangle {
+                visible: !selectionDetails.large
+                Layout.preferredWidth: 96
+                Layout.preferredHeight: 54
+                radius: 8
+                color: "#111827"
+                clip: true
+                Image {
+                    anchors.fill: parent
+                    source: selectedResult && selectedResult.thumbnailUrl ? selectedResult.thumbnailUrl : ""
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text {
+                    Layout.fillWidth: true
+                    text: selectedResult ? selectedResult.title : ""
+                    color: primaryText
+                    font.bold: true
+                    font.pixelSize: selectionDetails.large ? 18 : 15
+                    wrapMode: Text.Wrap
+                    maximumLineCount: selectionDetails.large ? 3 : 2
+                    elide: Text.ElideRight
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: selectedResult ? (selectedResult.author || selectedResult.type || "") : ""
+                    color: secondaryText
+                    font.pixelSize: 13
+                    elide: Text.ElideRight
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: selectionTimeText()
+                    visible: text.length > 0
+                    color: selectedIsLoaded ? serviceAccent : secondaryText
+                    font.pixelSize: 12
+                    font.bold: selectedIsLoaded
+                }
+            }
+            IconButton {
+                visible: !selectionDetails.large
+                Layout.alignment: Qt.AlignTop
+                size: 36
+                glyph: "✕"
+                onClicked: selectedResult = null
+            }
+        }
+
+        // Follow the channel / conference.
+        AccentButton {
+            Layout.fillWidth: true
+            visible: canSubscribe(selectedResult)
+            implicitHeight: 36
+            primary: false
+            font.pixelSize: 13
+            glyph: isSubscribedTo(selectedResult) ? "\u2713" : "\u2665"
+            text: (isSubscribedTo(selectedResult) ? "Subscribed: " : "Subscribe to ")
+                + channelLabel(selectedResult)
+            onClicked: toggleSubscription(selectedResult)
+        }
+
+        // Download state of this video.
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 32
+            radius: 8
+            visible: selectedDownload !== null
+            color: selectedDownload && selectedDownload.state === "failed" ? "#fee2e2" : serviceAccentSoft
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: space2
+                anchors.rightMargin: space2
+                Text {
+                    Layout.fillWidth: true
+                    text: selectedDownload ? downloadBadgeText(selectedDownload) : ""
+                    color: selectedDownload && selectedDownload.state === "failed" ? "#b91c1c" : (isDarkTheme ? "#111827" : primaryText)
+                    font.pixelSize: 12
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+                Text {
+                    text: "Downloads ›"
+                    color: serviceAccent
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+            }
+            MouseArea { anchors.fill: parent; onClicked: activeView = 1 }
+        }
+
+        // Phones: Play across the full width, Download and Playlist below,
+        // so no label is cut off (#45). The large panel stacks all three.
+        GridLayout {
+            Layout.fillWidth: true
+            columns: selectionDetails.large ? 1 : (layoutMode === "tabletPortrait" ? 3 : 2)
+            columnSpacing: space2
+            rowSpacing: space2
+            AccentButton {
+                Layout.fillWidth: true
+                Layout.columnSpan: !selectionDetails.large && layoutMode !== "tabletPortrait" ? 2 : 1
+                Layout.preferredWidth: 3
+                implicitHeight: 48
+                glyph: "▶"
+                font.pixelSize: 15
+                text: selectedIsLoaded ? "Open player"
+                    : (playerBusy ? "Play this instead" : "Play")
+                onClicked: selectedIsLoaded ? activeView = 6 : playSelected()
+            }
+            AccentButton {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 2
+                implicitHeight: 44
+                primary: false
+                font.pixelSize: 14
+                glyph: selectedDownload && selectedDownload.state === "finished" ? "✓" : "↓"
+                text: selectedDownload && selectedDownload.state === "finished" ? "Saved" : "Download"
+                onClicked: downloadSelected()
+            }
+            AccentButton {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 2
+                implicitHeight: 44
+                primary: false
+                visible: selectedResult !== null && !selectedResult.local
+                font.pixelSize: 14
+                glyph: "+"
+                text: "Playlist"
+                onClicked: addSelectedToPlaylist()
+            }
+        }
+    }
+
+    // One feed result. "card": picture on top (grids on tablets);
+    // otherwise a row with the picture on the left.
+    component ResultCard: ItemDelegate {
+        id: resultCard
+        property var result: ({})
+        property bool card: false
+        readonly property bool isSelected: selectedResult !== null && result !== null
+            && selectedResult.id === result.id
+        padding: 0
+        onClicked: selectedResult = result
+
+        contentItem: GridLayout {
+            columns: resultCard.card ? 1 : 2
+            columnSpacing: space3
+            rowSpacing: space2
+
+            Rectangle {
+                id: resultPicture
+                Layout.fillWidth: resultCard.card
+                Layout.preferredWidth: resultCard.card ? -1 : 128
+                Layout.preferredHeight: resultCard.card ? width * 9 / 16 : 72
+                Layout.alignment: Qt.AlignTop
+                radius: 8
+                color: serviceAccentSoft
+                clip: true
+
+                Image {
+                    id: resultThumbnail
+                    anchors.fill: parent
+                    source: resultCard.result.thumbnailUrl || ""
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: true
+                    visible: status === Image.Ready
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: !resultCard.result.thumbnailUrl || resultThumbnail.status !== Image.Ready
+                    text: resultCard.result.title ? resultCard.result.title.charAt(0).toUpperCase() : "?"
+                    color: serviceAccent
+                    font.pixelSize: 24
+                    font.bold: true
+                }
+                // Marks the media currently in the player.
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.margins: 4
+                    width: nowPlayingBadge.implicitWidth + 10
+                    height: nowPlayingBadge.implicitHeight + 4
+                    radius: 4
+                    visible: playerBusy && resultCard.result.id === loadedMediaId
+                    color: serviceAccent
+                    Text {
+                        id: nowPlayingBadge
+                        anchors.centerIn: parent
+                        text: mediaPlayer.playbackState === MediaPlayer.PausedState ? "❚❚ PAUSED" : "▶ PLAYING"
+                        color: "#ffffff"
+                        font.pixelSize: 9
+                        font.bold: true
+                    }
+                }
+                // Subscriptions: not seen yet.
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 4
+                    width: newBadge.implicitWidth + 10
+                    height: newBadge.implicitHeight + 4
+                    radius: 4
+                    visible: resultCard.result.isNew === true
+                    color: serviceAccent
+                    Text {
+                        id: newBadge
+                        anchors.centerIn: parent
+                        text: "NEW"
+                        color: "#ffffff"
+                        font.pixelSize: 9
+                        font.bold: true
+                    }
+                }
+                // Duration badge, like on video sites.
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 4
+                    visible: (resultCard.result.durationSeconds || 0) > 0
+                    width: durationBadge.implicitWidth + 8
+                    height: durationBadge.implicitHeight + 2
+                    radius: 4
+                    color: "#cc000000"
+                    Text {
+                        id: durationBadge
+                        anchors.centerIn: parent
+                        text: formatPlaybackTime((resultCard.result.durationSeconds || 0) * 1000)
+                        color: "#ffffff"
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
+                Layout.leftMargin: resultCard.card ? space1 : 0
+                Layout.rightMargin: space1
+                spacing: 2
+                Text {
+                    Layout.fillWidth: true
+                    text: resultCard.result.title || ""
+                    color: primaryText
+                    font.pixelSize: 14
+                    font.bold: true
+                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: (resultCard.result.author || resultCard.result.type || "")
+                        + ((resultCard.result.publishedAt || 0) > 0 ? "  \u00b7  " + timeAgo(resultCard.result.publishedAt) : "")
+                    color: secondaryText
+                    font.pixelSize: 12
+                    elide: Text.ElideRight
+                }
+            }
+            // Cards: spare height goes below the text, not between rows.
+            Item {
+                visible: resultCard.card
+                Layout.fillHeight: true
+            }
+        }
+
+        background: Rectangle {
+            radius: radiusCard
+            color: resultCard.isSelected ? serviceAccentSoft : (resultCard.down ? panelBackground : "transparent")
+            border.width: resultCard.isSelected ? 2 : 0
+            border.color: serviceAccent
+        }
+    }
+
+    // The selection as a side panel (tablet landscape, monitors).
+    component SelectionSidePanel: Rectangle {
+        visible: useSidePanel && selectedResult !== null
+        Layout.fillHeight: true
+        Layout.preferredWidth: isDesktopLayout ? 440 : Math.min(380, root.width * 0.32)
+        color: surfaceBackground
+        Rectangle { width: 1; height: parent.height; color: outlineColor }
+        Flickable {
+            id: sidePanelFlick
+            anchors.fill: parent
+            anchors.margins: space4
+            contentWidth: width
+            contentHeight: sidePanelColumn.implicitHeight
+            clip: true
+            ColumnLayout {
+                id: sidePanelColumn
+                width: sidePanelFlick.width
+                spacing: space2
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: "SELECTED"
+                        color: serviceAccent
+                        font.pixelSize: 11
+                        font.bold: true
+                        font.letterSpacing: 1
+                    }
+                    IconButton {
+                        size: 32
+                        glyph: "✕"
+                        onClicked: selectedResult = null
+                    }
+                }
+                SelectionDetails {
+                    id: sidePanelDetails
+                    Layout.fillWidth: true
+                    large: true
+                }
+            }
+        }
+    }
+
+    // The selection as a bottom sheet (phones, tablet portrait). Phone
+    // landscape: the right half, so the list stays visible.
+    component SelectionSheet: Rectangle {
+        // Hidden when the selection is what plays: the mini
+        // player below shows it already.
+        visible: selectedResult !== null && !useSidePanel
+            && !(selectedIsLoaded && miniPlayer.visible)
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: space2
+        width: layoutMode === "phoneLandscape" ? Math.min(420, parent.width * 0.55)
+             : Math.min(parent.width - 2 * space2, 720)
+        x: layoutMode === "phoneLandscape" ? parent.width - width - space2 : (parent.width - width) / 2
+        height: sheetDetails.implicitHeight + 2 * space3
+        radius: radiusSheet
+        color: surfaceBackground
+        border.width: 1
+        border.color: outlineColor
+
+        // Taps on the sheet's empty parts must not reach the
+        // list below it.
+        MouseArea {
+            anchors.fill: parent
+        }
+
+        // Soft shadow line above the sheet.
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: 6
+            width: 36
+            height: 4
+            radius: 2
+            color: outlineColor
+        }
+
+        SelectionDetails {
+            id: sheetDetails
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: space3
+            anchors.topMargin: space4
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Window content
+    // ---------------------------------------------------------------
 
     Control {
         anchors.fill: parent
@@ -852,62 +1633,242 @@ ApplicationWindow {
         palette.highlight: serviceAccent
         palette.highlightedText: "#ffffff"
 
-        contentItem: ColumnLayout {
-            anchors.fill: parent
+        contentItem: RowLayout {
+            spacing: 0
+
+        // Navigation rail (landscape layouts).
+        Rectangle {
+            id: navigationRail
+            visible: useRail && !playerFullScreen
+            Layout.fillHeight: true
+            Layout.preferredWidth: isDesktopLayout ? 220 : (layoutMode === "phoneLandscape" ? 80 : 84)
+            // Phones on their side have ~320 px: entries share the height.
+            readonly property int itemHeight: layoutMode === "phoneLandscape"
+                ? Math.min(52, Math.floor((height - 2 * space2) / (navigationItems.length + (playerBusy ? 1 : 0))))
+                : 64
+            color: surfaceBackground
+
+            Rectangle {
+                anchors.right: parent.right
+                width: 1
+                height: parent.height
+                color: outlineColor
+            }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.topMargin: space2
+                anchors.bottomMargin: space2
+                spacing: layoutMode === "phoneLandscape" ? 0 : space1
+
+                // Monitors: app name above the entries.
+                Text {
+                    visible: isDesktopLayout
+                    Layout.leftMargin: space5
+                    Layout.topMargin: space2
+                    Layout.bottomMargin: space3
+                    text: foopipeApp.appName
+                    color: primaryText
+                    font.pixelSize: 22
+                    font.bold: true
+                }
+                Repeater {
+                    model: isDesktopLayout ? navigationItems : []
+                    delegate: ItemDelegate {
+                        id: wideNavItem
+                        Layout.fillWidth: true
+                        Layout.leftMargin: space3
+                        Layout.rightMargin: space3
+                        Layout.preferredHeight: 48
+                        onClicked: activeView = modelData.view
+                        contentItem: RowLayout {
+                            spacing: space3
+                            Text {
+                                Layout.preferredWidth: 24
+                                Layout.leftMargin: space3
+                                horizontalAlignment: Text.AlignHCenter
+                                text: modelData.icon
+                                font.pixelSize: 18
+                                color: activeView === modelData.view ? serviceAccent : secondaryText
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: modelData.label
+                                font.pixelSize: 15
+                                font.bold: activeView === modelData.view
+                                color: activeView === modelData.view ? serviceAccent : primaryText
+                            }
+                            Rectangle {
+                                visible: modelData.view === 2 && foopipeApp.newSubscriptionCount > 0
+                                Layout.preferredWidth: Math.max(22, wideCountLabel.implicitWidth + 10)
+                                Layout.preferredHeight: 22
+                                Layout.rightMargin: space2
+                                radius: 11
+                                color: "#dc2626"
+                                Text {
+                                    id: wideCountLabel
+                                    anchors.centerIn: parent
+                                    text: foopipeApp.newSubscriptionCount > 99 ? "99+" : foopipeApp.newSubscriptionCount
+                                    color: "#ffffff"
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                }
+                            }
+                        }
+                        background: Rectangle {
+                            radius: 24
+                            color: activeView === modelData.view ? serviceAccentSoft
+                                : (wideNavItem.hovered ? panelBackground : "transparent")
+                        }
+                    }
+                }
+                Repeater {
+                    model: isDesktopLayout ? [] : navigationItems
+                    delegate: ItemDelegate {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: navigationRail.itemHeight
+                        onClicked: activeView = modelData.view
+                        contentItem: Column {
+                            spacing: 2
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: 48
+                                height: 28
+                                radius: 14
+                                color: activeView === modelData.view ? serviceAccentSoft : "transparent"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData.icon
+                                    font.pixelSize: 17
+                                    color: activeView === modelData.view ? serviceAccent : secondaryText
+                                }
+                                // New videos in subscriptions.
+                                Rectangle {
+                                    visible: modelData.view === 2 && foopipeApp.newSubscriptionCount > 0
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.rightMargin: -2
+                                    anchors.topMargin: -4
+                                    width: Math.max(18, newCountLabel.implicitWidth + 8)
+                                    height: 18
+                                    radius: 9
+                                    color: "#dc2626"
+                                    Text {
+                                        id: newCountLabel
+                                        anchors.centerIn: parent
+                                        text: foopipeApp.newSubscriptionCount > 99 ? "99+" : foopipeApp.newSubscriptionCount
+                                        color: "#ffffff"
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                    }
+                                }
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: modelData.label
+                                font.pixelSize: 10
+                                font.bold: activeView === modelData.view
+                                color: activeView === modelData.view ? serviceAccent : secondaryText
+                            }
+                        }
+                        background: null
+                    }
+                }
+                Item { Layout.fillHeight: true }
+                // Now playing: back to the player.
+                ItemDelegate {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: navigationRail.itemHeight
+                    visible: playerBusy
+                    onClicked: activeView = 6
+                    contentItem: Column {
+                        spacing: 2
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 48
+                            height: 28
+                            radius: 14
+                            color: activeView === 6 ? serviceAccent : serviceAccentSoft
+                            Text {
+                                anchors.centerIn: parent
+                                text: mediaPlayer.playbackState === MediaPlayer.PlayingState ? "▶" : "❚❚"
+                                font.pixelSize: 14
+                                color: activeView === 6 ? "#ffffff" : serviceAccent
+                            }
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "Player"
+                            font.pixelSize: 10
+                            color: serviceAccent
+                        }
+                    }
+                    background: null
+                }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
             spacing: 0
 
         Rectangle {
             id: appBar
             visible: activeView !== 6
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(92, Math.max(72, root.height * 0.12))
+            Layout.preferredHeight: layoutMode === "phoneLandscape" ? 56 : 64
+            color: surfaceBackground
 
-            gradient: Gradient {
-                orientation: Gradient.Vertical
-                GradientStop { position: 0.0; color: serviceAccent }
-                GradientStop { position: 0.42; color: serviceAccentSoft }
-                GradientStop { position: 1.0; color: panelBackground }
+            // Thin accent line: which service is active.
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 3
+                color: serviceAccent
             }
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: root.isCompact ? 10 : 18
-                anchors.rightMargin: root.isCompact ? 10 : 18
-                anchors.topMargin: 10
-                anchors.bottomMargin: 10
-                spacing: root.isCompact ? 8 : 12
+                anchors.leftMargin: pageMargin
+                anchors.rightMargin: pageMargin
+                anchors.topMargin: space2
+                anchors.bottomMargin: space2 + 3
+                spacing: space2
 
-                RoundButton {
+                // Service chip: initials, opens the service menu.
+                AbstractButton {
                     id: serviceButton
-                    Layout.preferredWidth: 48
-                    Layout.preferredHeight: 48
-                    text: selectedService === "youtube" ? "YT" : selectedService.charAt(0).toUpperCase()
-                    font.pixelSize: 14
-                    font.bold: true
+                    Layout.preferredHeight: 40
+                    Layout.preferredWidth: serviceChipLabel.implicitWidth + 28
                     onClicked: serviceMenu.open()
-                    background: Rectangle {
-                        radius: 24
-                        color: serviceAccent
-                    }
                     contentItem: Text {
-                        text: serviceButton.text
+                        id: serviceChipLabel
+                        text: serviceShortName(selectedService) + "  ▾"
                         color: "#ffffff"
-                        font: serviceButton.font
+                        font.pixelSize: 13
+                        font.bold: true
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
+                    }
+                    background: Rectangle {
+                        radius: 20
+                        color: serviceButton.down ? Qt.darker(serviceAccent, 1.2) : serviceAccent
                     }
                 }
 
                 TextField {
                     id: searchInput
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 48
-                    placeholderText: "Search " + selectedService.replace("_", " ")
+                    Layout.maximumWidth: isDesktopLayout ? 760 : -1
+                    Layout.preferredHeight: 40
+                    placeholderText: "Search " + serviceDisplayName(selectedService)
                     placeholderTextColor: secondaryText
                     color: primaryText
                     selectByMouse: true
-                    leftPadding: 18
-                    rightPadding: 56
+                    leftPadding: 16
+                    rightPadding: 48
+                    font.pixelSize: 15
                     onTextChanged: {
                         updateSearchSuggestions()
                         if (activeFocus && searchSuggestions.length > 0)
@@ -920,26 +1881,32 @@ ApplicationWindow {
                         runSearch()
                     }
 
-                    RoundButton {
+                    AbstractButton {
                         anchors.right: searchInput.right
                         anchors.rightMargin: 4
                         anchors.verticalCenter: searchInput.verticalCenter
-                        width: 40
-                        height: 40
-                        text: "Go"
+                        width: 32
+                        height: 32
                         onClicked: {
                             suggestionPopup.close()
                             runSearch()
                         }
-                        background: Rectangle { radius: 20; color: serviceAccent }
-                        contentItem: Text { text: parent.text; color: "#ffffff"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; font.bold: true }
+                        contentItem: Text {
+                            text: "⌕"
+                            color: "#ffffff"
+                            font.pixelSize: 17
+                            font.bold: true
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        background: Rectangle { radius: 16; color: serviceAccent }
                     }
 
                     background: Rectangle {
-                        radius: 24
-                        color: surfaceBackground
-                        border.color: searchInput.activeFocus ? serviceAccent : (isDarkTheme ? "#475569" : "#d7dfdb")
-                        border.width: 1
+                        radius: 20
+                        color: panelBackground
+                        border.color: searchInput.activeFocus ? serviceAccent : outlineColor
+                        border.width: searchInput.activeFocus ? 2 : 1
                     }
 
                     Popup {
@@ -959,7 +1926,7 @@ ApplicationWindow {
                                 height: 44
                                 text: modelData
                                 contentItem: Text {
-                                    text: parent.text
+                                    text: "⌕  " + parent.text
                                     color: primaryText
                                     verticalAlignment: Text.AlignVCenter
                                 }
@@ -976,37 +1943,37 @@ ApplicationWindow {
                         }
 
                         background: Rectangle {
-                            radius: 10
+                            radius: radiusCard
                             color: surfaceBackground
-                            border.color: isDarkTheme ? "#475569" : "#d7dfdb"
+                            border.color: outlineColor
                         }
                     }
                 }
 
-                RoundButton {
+                // Monitors: keep the search field at a readable width.
+                Item {
+                    visible: isDesktopLayout
+                    Layout.fillWidth: true
+                }
+
+                IconButton {
                     id: settingsButton
-                    Layout.preferredWidth: 48
-                    Layout.preferredHeight: 48
-                    text: "S"
-                    font.pixelSize: 18
+                    visible: !useRail
+                    size: 40
+                    glyph: "⚙"
                     onClicked: activeView = 5
-                    background: Rectangle {
-                        radius: 24
-                        color: surfaceBackground
-                        border.color: isDarkTheme ? "#475569" : "#d7dfdb"
-                    }
                 }
             }
 
             Menu {
                 id: serviceMenu
-                x: root.isCompact ? 8 : 18
+                x: pageMargin
                 y: appBar.height - 4
                 width: Math.min(280, appBar.width - 16)
                 background: Rectangle {
-                    radius: 8
+                    radius: radiusCard
                     color: surfaceBackground
-                    border.color: isDarkTheme ? "#475569" : "#d7dfdb"
+                    border.color: outlineColor
                 }
 
                 Repeater {
@@ -1016,7 +1983,7 @@ ApplicationWindow {
                         enabled: modelData.supportsSearch
                         onTriggered: setService(modelData.id)
                         contentItem: Text {
-                            text: modelData.name
+                            text: (modelData.id === selectedService ? "✓  " : "     ") + modelData.name
                             color: modelData.supportsSearch ? primaryText : secondaryText
                             verticalAlignment: Text.AlignVCenter
                         }
@@ -1039,364 +2006,111 @@ ApplicationWindow {
                 anchors.fill: parent
                 currentIndex: Math.min(activeView, 5)
 
+                // ---------------- Feed ----------------
                 Item {
                     ProgressBar {
                         anchors.top: parent.top
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        anchors.margins: 8
                         visible: foopipeApp.workInProgress
                         indeterminate: true
                         z: 10
                     }
 
-                    ListView {
+                    RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: root.isCompact ? 12 : 24
-                        anchors.rightMargin: root.isCompact ? 12 : 24
-                        topMargin: 12
-                        // Room for the floating Play / Download buttons.
-                        bottomMargin: selectedResult !== null ? selectionCard.height + 20 : 12
-                        spacing: 8
-                        clip: true
-                        model: foopipeApp.feedResults
+                        spacing: 0
 
-                        footer: Item {
-                            width: ListView.view ? ListView.view.width : 0
-                            height: foopipeApp.feedResults.length > 0 ? 72 : 0
-                            visible: foopipeApp.feedResults.length > 0
-                            AccentButton {
+                        GridView {
+                            id: feedGrid
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            leftMargin: pageMargin - space1
+                            rightMargin: pageMargin - space1
+                            topMargin: space2
+                            // Room for the bottom sheet.
+                            bottomMargin: selectionSheet.visible ? selectionSheet.height + space4 : space3
+                            clip: true
+                            model: foopipeApp.feedResults
+                            readonly property bool cards: layoutMode === "tabletPortrait" || layoutMode === "tabletLandscape" || isDesktopLayout
+                            // Cards at least ~300 px wide; rows: two columns on a phone on its side.
+                            readonly property int columns: cards
+                                ? Math.min(6, Math.max(2, Math.floor((width - leftMargin - rightMargin) / (isDesktopLayout ? 340 : 300))))
+                                : (layoutMode === "phoneLandscape" ? 2 : 1)
+                            cellWidth: Math.floor((width - leftMargin - rightMargin) / columns)
+                            cellHeight: cards ? Math.round((cellWidth - 2 * space2) * 9 / 16) + 76 + 2 * space2 : 88
+
+                            delegate: Item {
+                                width: feedGrid.cellWidth
+                                height: feedGrid.cellHeight
+                                ResultCard {
+                                    anchors.fill: parent
+                                    anchors.margins: space1
+                                    result: modelData
+                                    card: feedGrid.cards
+                                    topPadding: feedGrid.cards ? space1 : space2
+                                    bottomPadding: space1
+                                    leftPadding: space1
+                                    rightPadding: space1
+                                }
+                            }
+
+                            footer: Item {
+                                width: GridView.view ? GridView.view.width - feedGrid.leftMargin - feedGrid.rightMargin : 0
+                                height: foopipeApp.feedResults.length > 0 ? 72 : 0
+                                visible: foopipeApp.feedResults.length > 0
+                                AccentButton {
+                                    anchors.centerIn: parent
+                                    width: Math.min(parent.width - 16, 360)
+                                    implicitHeight: 44
+                                    primary: false
+                                    glyph: loadingMore ? "" : "↓"
+                                    text: loadingMore ? waitingMessage
+                                        : (feedHasMore ? "More results" : "No more results")
+                                    enabled: feedHasMore && !loadingMore
+                                    onClicked: loadMoreResults()
+                                }
+                            }
+
+                            Label {
                                 anchors.centerIn: parent
-                                width: Math.min(parent.width, 360)
-                                primary: false
-                                glyph: loadingMore ? "" : "\u2193"
-                                text: loadingMore ? waitingMessage
-                                    : (feedHasMore ? "More results" : "No more results")
-                                enabled: feedHasMore && !loadingMore
-                                onClicked: loadMoreResults()
+                                visible: searchResults.length === 0
+                                text: foopipeApp.workInProgress ? "Loading " + serviceDisplayName(selectedService) + "…\n\n" + waitingMessage : (selectedService === "youtube_music" ? "YouTube Music is not live-supported yet" : foopipeApp.status)
+                                color: secondaryText
+                                wrapMode: Text.Wrap
+                                width: parent.width - 48
+                                horizontalAlignment: Text.AlignHCenter
                             }
                         }
 
-                        delegate: ItemDelegate {
-                            width: ListView.view.width
-                            height: root.isCompact ? 92 : 80
-                            onClicked: selectedResult = modelData
-
-                            contentItem: RowLayout {
-                                spacing: 12
-
-                                Rectangle {
-                                    Layout.preferredWidth: root.isCompact ? 74 : 96
-                                    Layout.preferredHeight: 58
-                                    radius: 8
-                                    color: serviceAccentSoft
-                                    clip: true
-
-                                    Image {
-                                        id: resultThumbnail
-                                        anchors.fill: parent
-                                        source: modelData.thumbnailUrl || ""
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                        cache: true
-                                        visible: status === Image.Ready
-                                    }
-
-                                    // Marks the media currently in the player.
-                                    Rectangle {
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.top: parent.top
-                                        height: nowPlayingBadge.implicitHeight + 4
-                                        visible: playerBusy && modelData.id === loadedMediaId
-                                        color: serviceAccent
-                                        z: 2
-                                        Text {
-                                            id: nowPlayingBadge
-                                            anchors.centerIn: parent
-                                            text: mediaPlayer.playbackState === MediaPlayer.PausedState ? "\u275a\u275a PAUSED" : "\u25b6 NOW PLAYING"
-                                            color: "#ffffff"
-                                            font.pixelSize: 9
-                                            font.bold: true
-                                        }
-                                    }
-
-                                    // Duration badge, like on video sites.
-                                    Rectangle {
-                                        anchors.right: parent.right
-                                        anchors.bottom: parent.bottom
-                                        anchors.margins: 3
-                                        visible: (modelData.durationSeconds || 0) > 0
-                                        width: durationBadge.implicitWidth + 8
-                                        height: durationBadge.implicitHeight + 2
-                                        radius: 4
-                                        color: "#cc000000"
-                                        z: 2
-                                        Text {
-                                            id: durationBadge
-                                            anchors.centerIn: parent
-                                            text: formatPlaybackTime((modelData.durationSeconds || 0) * 1000)
-                                            color: "#ffffff"
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                        }
-                                    }
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        visible: !modelData.thumbnailUrl || resultThumbnail.status !== Image.Ready
-                                        text: modelData.title ? modelData.title.charAt(0).toUpperCase() : "?"
-                                        color: serviceAccent
-                                        font.pixelSize: 22
-                                        font.bold: true
-                                    }
-                                }
-
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 4
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: modelData.title
-                                        color: primaryText
-                                        font.pixelSize: root.isCompact ? 14 : 16
-                                        font.bold: true
-                                        elide: Text.ElideRight
-                                        wrapMode: Text.Wrap
-                                        maximumLineCount: 2
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: modelData.author || modelData.type
-                                        color: secondaryText
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                            }
-
-                            background: Rectangle {
-                                radius: 8
-                                color: selectedResult === modelData ? serviceAccentSoft : surfaceBackground
-                                border.width: selectedResult === modelData ? 3 : 1
-                                border.color: selectedResult === modelData ? serviceAccent : (isDarkTheme ? "#334155" : "#dde6e1")
-                                // Accent stripe on the selected result.
-                                Rectangle {
-                                    visible: selectedResult === modelData
-                                    width: 6
-                                    radius: 3
-                                    color: serviceAccent
-                                    anchors.left: parent.left
-                                    anchors.top: parent.top
-                                    anchors.bottom: parent.bottom
-                                    anchors.margins: 3
-                                }
-                            }
-                        }
-
-                        Label {
-                            anchors.centerIn: parent
-                            visible: searchResults.length === 0
-                            text: foopipeApp.workInProgress ? "Loading " + selectedService + " feed\u2026\n\n" + waitingMessage : (selectedService === "youtube_music" ? "YouTube Music is not live-supported yet" : foopipeApp.status)
-                            color: secondaryText
-                            wrapMode: Text.Wrap
-                            width: parent.width - 32
-                            horizontalAlignment: Text.AlignHCenter
-                        }
+                        // Tablet landscape and monitors: the selection in a side panel.
+                        SelectionSidePanel {}
                     }
 
-                    // Shows which video Play will open, with its actions.
-                    Rectangle {
-                        id: selectionCard
-                        anchors.bottom: parent.bottom
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottomMargin: 10
-                        anchors.leftMargin: root.isCompact ? 8 : 20
-                        anchors.rightMargin: root.isCompact ? 8 : 20
-                        height: selectionColumn.implicitHeight + 20
-                        radius: 14
-                        visible: selectedResult !== null
-                        color: surfaceBackground
-                        border.width: 2
-                        border.color: serviceAccent
-
-                        ColumnLayout {
-                            id: selectionColumn
-                            anchors.fill: parent
-                            anchors.margins: 10
-                            spacing: 10
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-                                Rectangle {
-                                    Layout.preferredWidth: 112
-                                    Layout.preferredHeight: 63
-                                    radius: 8
-                                    color: "#111827"
-                                    clip: true
-                                    Image {
-                                        anchors.fill: parent
-                                        source: selectedResult && selectedResult.thumbnailUrl ? selectedResult.thumbnailUrl : ""
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                    }
-                                }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Text {
-                                        text: "SELECTED"
-                                        color: serviceAccent
-                                        font.pixelSize: 11
-                                        font.bold: true
-                                        font.letterSpacing: 1
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: selectedResult ? selectedResult.title : ""
-                                        color: primaryText
-                                        font.bold: true
-                                        font.pixelSize: 15
-                                        wrapMode: Text.Wrap
-                                        maximumLineCount: 2
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: selectedResult ? (selectedResult.author || selectedResult.type || "") : ""
-                                        color: secondaryText
-                                        font.pixelSize: 12
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: selectionTimeText()
-                                        visible: text.length > 0
-                                        color: selectedIsLoaded ? serviceAccent : secondaryText
-                                        font.pixelSize: 12
-                                        font.bold: selectedIsLoaded
-                                    }
-                                }
-                            }
-
-                            // Another media is still loaded: say so, so it is clear
-                            // that Play switches.
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 30
-                                radius: 6
-                                visible: playerBusy && !selectedIsLoaded
-                                color: isDarkTheme ? "#334155" : "#e2e8f0"
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 8
-                                    anchors.rightMargin: 8
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: nowPlayingText()
-                                        color: primaryText
-                                        font.pixelSize: 12
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        text: "Player \u203a"
-                                        color: serviceAccent
-                                        font.pixelSize: 12
-                                        font.bold: true
-                                    }
-                                }
-                                MouseArea { anchors.fill: parent; onClicked: activeView = 6 }
-                            }
-
-                            // Download state of this video.
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 30
-                                radius: 6
-                                visible: selectedDownload !== null
-                                color: selectedDownload && selectedDownload.state === "failed" ? "#fee2e2" : serviceAccentSoft
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 8
-                                    anchors.rightMargin: 8
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: selectedDownload ? downloadBadgeText(selectedDownload) : ""
-                                        color: selectedDownload && selectedDownload.state === "failed" ? "#b91c1c" : primaryText
-                                        font.pixelSize: 12
-                                        font.bold: true
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        text: "Downloads \u203a"
-                                        color: serviceAccent
-                                        font.pixelSize: 12
-                                        font.bold: true
-                                    }
-                                }
-                                MouseArea { anchors.fill: parent; onClicked: activeView = 1 }
-                            }
-
-                            // Phones: Play across the full width, Download and
-                            // Playlist below, so no label is cut off (#45).
-                            // Wider windows: all three in one row.
-                            GridLayout {
-                                Layout.fillWidth: true
-                                columns: root.isCompact ? 2 : 3
-                                columnSpacing: 10
-                                rowSpacing: 10
-                                AccentButton {
-                                    Layout.fillWidth: true
-                                    Layout.columnSpan: root.isCompact ? 2 : 1
-                                    Layout.preferredWidth: 3
-                                    implicitHeight: 50
-                                    glyph: "\u25b6"
-                                    font.pixelSize: root.isCompact ? 14 : 16
-                                    text: selectedIsLoaded ? "Open player"
-                                        : (playerBusy ? "Play this instead" : "Play")
-                                    onClicked: selectedIsLoaded ? activeView = 6 : playSelected()
-                                }
-                                AccentButton {
-                                    Layout.fillWidth: true
-                                    Layout.preferredWidth: 2
-                                    implicitHeight: 50
-                                    primary: false
-                                    font.pixelSize: root.isCompact ? 14 : 16
-                                    glyph: selectedDownload && selectedDownload.state === "finished" ? "\u2713" : "\u2193"
-                                    text: selectedDownload && selectedDownload.state === "finished" ? "Saved" : "Download"
-                                    onClicked: downloadSelected()
-                                }
-                                AccentButton {
-                                    Layout.fillWidth: true
-                                    Layout.preferredWidth: 2
-                                    implicitHeight: 50
-                                    primary: false
-                                    visible: selectedResult !== null && !selectedResult.local
-                                    font.pixelSize: root.isCompact ? 14 : 16
-                                    glyph: "+"
-                                    text: "Playlist"
-                                    onClicked: addSelectedToPlaylist()
-                                }
-                            }
-                        }
+                    // Phones and tablet portrait: bottom sheet.
+                    SelectionSheet {
+                        id: selectionSheet
                     }
                 }
 
+                // ---------------- Downloads ----------------
                 Item {
                     ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 16
-                        spacing: 8
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.topMargin: space4
+                        width: contentWidth
+                        spacing: space2
+
+                        PageTitle { text: "Downloads" }
 
                         Text {
                             Layout.fillWidth: true
                             visible: runningDownloads.length > 0
                             text: downloadsSummary()
-                            color: primaryText
-                            font.bold: true
-                            font.pixelSize: 18
+                            color: secondaryText
+                            font.pixelSize: 13
                             elide: Text.ElideRight
                         }
 
@@ -1407,24 +2121,32 @@ ApplicationWindow {
                             Layout.preferredHeight: Math.min(contentHeight, root.height * 0.35)
                             visible: runningDownloads.length > 0
                             clip: true
+                            spacing: space2
                             // A count as model keeps the delegates (and their buttons)
                             // alive while progress updates; an array model recreated
                             // them on every update and taps on Cancel got lost.
                             model: runningDownloads.length
-                            delegate: ItemDelegate {
+                            delegate: Rectangle {
                                 readonly property var task: runningDownloads[index] || ({})
                                 width: ListView.view.width
-                                height: 92
-                                contentItem: ColumnLayout {
-                                    spacing: 6
-                                    Text { Layout.fillWidth: true; text: task.title; color: primaryText; font.bold: true; elide: Text.ElideRight }
-                                    ProgressBar {
+                                height: 84
+                                radius: radiusCard
+                                color: surfaceBackground
+                                border.color: outlineColor
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: space3
+                                    anchors.rightMargin: space2
+                                    spacing: space2
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                        value: (task.progress || 0) / 100
-                                        indeterminate: task.state === "downloading" && (task.totalBytes || 0) <= 0
-                                    }
-                                    RowLayout {
-                                        Layout.fillWidth: true
+                                        spacing: space1
+                                        Text { Layout.fillWidth: true; text: task.title || ""; color: primaryText; font.bold: true; font.pixelSize: 14; elide: Text.ElideRight }
+                                        ProgressBar {
+                                            Layout.fillWidth: true
+                                            value: (task.progress || 0) / 100
+                                            indeterminate: task.state === "downloading" && (task.totalBytes || 0) <= 0
+                                        }
                                         Text {
                                             Layout.fillWidth: true
                                             text: downloadStateText(task)
@@ -1432,20 +2154,19 @@ ApplicationWindow {
                                             font.pixelSize: 12
                                             elide: Text.ElideRight
                                         }
-                                        Button {
-                                            text: task.state === "downloading" ? "Pause"
-                                                : (task.state === "failed" ? "Retry" : "Resume")
-                                            onClicked: task.state === "downloading"
-                                                ? foopipeApp.pauseDownload(task.id)
-                                                : foopipeApp.resumeDownload(task.id)
-                                        }
-                                        Button {
-                                            text: "Cancel"
-                                            onClicked: {
-                                                const title = task.title
-                                                if (foopipeApp.cancelDownload(task.id))
-                                                    showToast("\u2715 Download cancelled: " + title)
-                                            }
+                                    }
+                                    IconButton {
+                                        glyph: task.state === "downloading" ? "❚❚" : (task.state === "failed" ? "↻" : "▶")
+                                        onClicked: task.state === "downloading"
+                                            ? foopipeApp.pauseDownload(task.id)
+                                            : foopipeApp.resumeDownload(task.id)
+                                    }
+                                    IconButton {
+                                        glyph: "✕"
+                                        onClicked: {
+                                            const title = task.title
+                                            if (foopipeApp.cancelDownload(task.id))
+                                                showToast("✕ Download cancelled: " + title)
                                         }
                                     }
                                 }
@@ -1454,10 +2175,11 @@ ApplicationWindow {
 
                         Text {
                             Layout.fillWidth: true
+                            Layout.topMargin: space2
                             text: "Saved files"
                             color: primaryText
                             font.bold: true
-                            font.pixelSize: 18
+                            font.pixelSize: 16
                         }
                         Label {
                             Layout.fillWidth: true
@@ -1471,113 +2193,259 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
-                            spacing: 8
+                            spacing: space2
                             model: savedFiles
-                            delegate: Rectangle {
+                            delegate: ListRow {
                                 width: ListView.view.width
-                                height: 84
-                                radius: 8
-                                color: surfaceBackground
-                                border.color: isDarkTheme ? "#334155" : "#dde6e1"
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.margins: 10
-                                    spacing: 6
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 4
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: modelData.name.replace(/\.[^.]+$/, "")
-                                            color: primaryText
-                                            font.bold: true
-                                            font.pixelSize: 14
-                                            wrapMode: Text.Wrap
-                                            maximumLineCount: 2
-                                            elide: Text.ElideRight
-                                        }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: formatBytes(modelData.sizeBytes) + " \u00b7 "
-                                                + Qt.formatDate(modelData.modified, Qt.DefaultLocaleShortDate)
-                                            color: secondaryText
-                                            font.pixelSize: 12
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-                                    AccentButton {
-                                        implicitWidth: 52
-                                        implicitHeight: 44
-                                        glyph: "\u25b6"
-                                        text: root.isCompact ? "" : "Play"
-                                        onClicked: playSavedFile(modelData)
-                                    }
-                                    Button {
-                                        implicitWidth: 44
-                                        text: root.isCompact ? "\u2715" : "Delete"
-                                        onClicked: {
-                                            deleteDialog.file = modelData
-                                            deleteDialog.open()
-                                        }
+                                title: modelData.name.replace(/\.[^.]+$/, "")
+                                subtitle: formatBytes(modelData.sizeBytes) + " · "
+                                    + Qt.formatDate(modelData.modified, Qt.DefaultLocaleShortDate)
+                                symbol: "▶"
+                                highlighted: playerBusy && loadedMediaId === modelData.path
+                                onTapped: playSavedFile(modelData)
+                                IconButton {
+                                    filled: true
+                                    glyph: "▶"
+                                    onClicked: playSavedFile(modelData)
+                                }
+                                IconButton {
+                                    glyph: "✕"
+                                    onClicked: {
+                                        deleteDialog.file = modelData
+                                        deleteDialog.open()
                                     }
                                 }
                             }
                         }
                     }
                 }
+
+                // ---------------- Subscriptions ----------------
                 Item {
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: 16
-                        spacing: 8
+                        spacing: 0
 
-                        Text { text: "Subscriptions"; color: primaryText; font.bold: true; font.pixelSize: 18 }
-                        Label {
+                        // Header: title, last update, refresh.
+                        RowLayout {
                             Layout.fillWidth: true
-                            visible: foopipeApp.subscriptions.length === 0
-                            text: "No subscriptions yet. Subscribe from a channel or video detail view."
-                            color: secondaryText
-                            wrapMode: Text.Wrap
+                            Layout.leftMargin: pageMargin
+                            Layout.rightMargin: pageMargin
+                            Layout.topMargin: space3
+                            spacing: space2
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Subscriptions"
+                                    color: primaryText
+                                    font.pixelSize: 20
+                                    font.bold: true
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: foopipeApp.subscriptions.length > 0
+                                    text: foopipeApp.subscriptionsRefreshing ? "Updating…"
+                                        : (foopipeApp.subscriptionsCheckedAt > 0
+                                           ? "Updated " + timeAgo(foopipeApp.subscriptionsCheckedAt)
+                                           : "Not updated yet")
+                                    color: secondaryText
+                                    font.pixelSize: 12
+                                }
+                            }
+                            BusyIndicator {
+                                visible: foopipeApp.subscriptionsRefreshing
+                                running: visible
+                                Layout.preferredWidth: 32
+                                Layout.preferredHeight: 32
+                            }
+                            IconButton {
+                                visible: foopipeApp.subscriptions.length > 0
+                                size: 40
+                                glyph: "↻"
+                                enabled: !foopipeApp.subscriptionsRefreshing
+                                onClicked: foopipeApp.refreshSubscriptions(true)
+                            }
                         }
+
+                        // Channel strip: All, then each channel with its new count.
                         ListView {
+                            id: channelStrip
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 52
+                            visible: foopipeApp.subscriptions.length > 0
+                            orientation: ListView.Horizontal
+                            leftMargin: pageMargin
+                            rightMargin: pageMargin
+                            spacing: space2
+                            clip: true
+                            model: [{ key: "", name: "All" }].concat(foopipeApp.subscriptions.map(function(channel) {
+                                return { key: channel.serviceId + "/" + channel.channelId, name: channel.name,
+                                         channel: channel }
+                            }))
+                            delegate: AbstractButton {
+                                id: channelChip
+                                readonly property bool active: subscriptionFilter === modelData.key
+                                readonly property int newCount: newCountFor(modelData.key)
+                                readonly property bool failed: modelData.channel !== undefined
+                                    && (modelData.channel.lastError || "").length > 0
+                                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                                height: 36
+                                width: chipLabel.implicitWidth + 28
+                                onClicked: subscriptionFilter = modelData.key
+                                contentItem: Text {
+                                    id: chipLabel
+                                    text: (channelChip.failed ? "⚠ " : "") + modelData.name
+                                        + (channelChip.newCount > 0 ? "  ·  " + channelChip.newCount : "")
+                                    color: channelChip.active ? "#ffffff" : primaryText
+                                    font.pixelSize: 13
+                                    font.bold: channelChip.active || channelChip.newCount > 0
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                background: Rectangle {
+                                    radius: 18
+                                    color: channelChip.active ? serviceAccent : surfaceBackground
+                                    border.width: channelChip.active ? 0 : 1
+                                    border.color: outlineColor
+                                }
+                            }
+                        }
+
+                        // The chosen channel: its service, problems, Unsubscribe.
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: pageMargin
+                            Layout.rightMargin: pageMargin
+                            visible: selectedChannel !== null
+                            spacing: space2
+                            Text {
+                                Layout.fillWidth: true
+                                text: selectedChannel === null ? ""
+                                    : serviceDisplayName(selectedChannel.serviceId)
+                                      + ((selectedChannel.lastError || "").length > 0
+                                         ? "  ·  ⚠ last update failed: " + selectedChannel.lastError : "")
+                                color: secondaryText
+                                font.pixelSize: 12
+                                elide: Text.ElideRight
+                            }
+                            AccentButton {
+                                implicitHeight: 34
+                                primary: false
+                                font.pixelSize: 13
+                                text: "Unsubscribe"
+                                onClicked: {
+                                    const channel = selectedChannel
+                                    subscriptionFilter = ""
+                                    if (foopipeApp.unsubscribe(channel.serviceId, channel.channelId))
+                                        showToast("Unsubscribed from " + channel.name)
+                                }
+                            }
+                        }
+
+                        Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            clip: true
-                            model: foopipeApp.subscriptions
-                            delegate: ItemDelegate {
-                                width: ListView.view.width
-                                contentItem: ColumnLayout {
-                                    Text { text: modelData.name; color: primaryText; font.bold: true; elide: Text.ElideRight }
-                                    Text { text: modelData.serviceId; color: secondaryText; elide: Text.ElideRight }
+
+                            RowLayout {
+                                anchors.fill: parent
+                                spacing: 0
+
+                                GridView {
+                                    id: subscriptionGrid
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    leftMargin: pageMargin - space1
+                                    rightMargin: pageMargin - space1
+                                    topMargin: space2
+                                    bottomMargin: subscriptionSheet.visible ? subscriptionSheet.height + space4 : space3
+                                    clip: true
+                                    model: filteredSubscriptionFeed
+                                    readonly property bool cards: layoutMode === "tabletPortrait" || layoutMode === "tabletLandscape" || isDesktopLayout
+                                    readonly property int columns: cards
+                                        ? Math.min(6, Math.max(2, Math.floor((width - leftMargin - rightMargin) / (isDesktopLayout ? 340 : 300))))
+                                        : (layoutMode === "phoneLandscape" ? 2 : 1)
+                                    cellWidth: Math.floor((width - leftMargin - rightMargin) / columns)
+                                    cellHeight: cards ? Math.round((cellWidth - 2 * space2) * 9 / 16) + 76 + 2 * space2 : 88
+
+                                    delegate: Item {
+                                        width: subscriptionGrid.cellWidth
+                                        height: subscriptionGrid.cellHeight
+                                        ResultCard {
+                                            anchors.fill: parent
+                                            anchors.margins: space1
+                                            result: modelData
+                                            card: subscriptionGrid.cards
+                                            topPadding: subscriptionGrid.cards ? space1 : space2
+                                            bottomPadding: space1
+                                            leftPadding: space1
+                                            rightPadding: space1
+                                        }
+                                    }
+
+                                    Label {
+                                        anchors.centerIn: parent
+                                        width: parent.width - 48
+                                        visible: filteredSubscriptionFeed.length === 0
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.Wrap
+                                        color: secondaryText
+                                        text: foopipeApp.subscriptions.length === 0
+                                            ? "No subscriptions yet.\n\nSelect a video in the feed and tap ♥ Subscribe to follow its channel (YouTube, PeerTube) or conference (media.ccc.de)."
+                                            : (foopipeApp.subscriptionsRefreshing ? "Loading the latest videos…"
+                                               : "No videos yet. Tap ↻ to update.")
+                                    }
                                 }
-                                onClicked: foopipeApp.status = modelData.name
+
+                                SelectionSidePanel {}
+                            }
+
+                            SelectionSheet {
+                                id: subscriptionSheet
                             }
                         }
                     }
                 }
 
+                // ---------------- Playlists ----------------
                 Item {
                     ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 16
-                        spacing: 8
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.topMargin: space4
+                        width: contentWidth
+                        spacing: space2
+
+                        PageTitle {
+                            visible: openPlaylistId < 0
+                            text: "Playlists"
+                        }
 
                         RowLayout {
                             Layout.fillWidth: true
                             visible: openPlaylistId < 0
+                            spacing: space2
                             TextField {
                                 id: playlistNameInput
                                 Layout.fillWidth: true
+                                Layout.preferredHeight: 44
                                 placeholderText: "New playlist name"
                                 placeholderTextColor: secondaryText
                                 color: primaryText
+                                leftPadding: 14
                                 background: Rectangle {
-                                    radius: 6
+                                    radius: 22
                                     color: surfaceBackground
-                                    border.color: playlistNameInput.activeFocus ? serviceAccent : (isDarkTheme ? "#475569" : "#d7dfdb")
+                                    border.color: playlistNameInput.activeFocus ? serviceAccent : outlineColor
                                 }
+                                onAccepted: createButton.clicked()
                             }
-                            Button {
+                            AccentButton {
+                                id: createButton
+                                implicitHeight: 44
+                                glyph: "+"
                                 text: "Create"
                                 enabled: playlistNameInput.text.trim().length > 0
                                 onClicked: {
@@ -1592,43 +2460,32 @@ ApplicationWindow {
                             Layout.fillHeight: true
                             visible: openPlaylistId < 0
                             clip: true
-                            spacing: 6
+                            spacing: space2
                             model: foopipeApp.playlists
-                            delegate: ItemDelegate {
+                            delegate: ListRow {
                                 width: ListView.view.width
-                                height: 64
-                                background: Rectangle {
-                                    radius: 10
-                                    color: surfaceBackground
-                                    border.width: modelData.id === playQueuePlaylistId && queueActive ? 3 : 1
-                                    border.color: modelData.id === playQueuePlaylistId && queueActive
-                                        ? serviceAccent : (isDarkTheme ? "#334155" : "#d7dfdb")
+                                title: modelData.name
+                                subtitle: (modelData.itemCount === 1 ? "1 item" : modelData.itemCount + " items")
+                                    + (modelData.id === playQueuePlaylistId && queueActive ? "  ·  ▶ playing" : "")
+                                symbol: "▤"
+                                highlighted: modelData.id === playQueuePlaylistId && queueActive
+                                onTapped: openPlaylist(modelData.id, modelData.name)
+                                Text {
+                                    text: "›"
+                                    color: serviceAccent
+                                    font.pixelSize: 26
+                                    font.bold: true
+                                    Layout.rightMargin: space2
                                 }
-                                contentItem: RowLayout {
-                                    spacing: 10
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: modelData.name
-                                            color: primaryText
-                                            font.bold: true
-                                            font.pixelSize: 16
-                                            elide: Text.ElideRight
-                                        }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: (modelData.itemCount === 1 ? "1 item" : modelData.itemCount + " items")
-                                                + (modelData.id === playQueuePlaylistId && queueActive ? "  \u00b7  \u25b6 playing" : "")
-                                            color: secondaryText
-                                            font.pixelSize: 12
-                                        }
-                                    }
-                                    Text { text: "\u203a"; color: serviceAccent; font.pixelSize: 26; font.bold: true }
-                                }
-                                onClicked: openPlaylist(modelData.id, modelData.name)
                             }
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            visible: openPlaylistId < 0 && foopipeApp.playlists.length === 0
+                            text: "No playlists yet. Create one above, or tap \"+ Playlist\" on a video."
+                            color: secondaryText
+                            wrapMode: Text.Wrap
                         }
 
                         // One playlist: play it, reorder and remove items.
@@ -1636,13 +2493,13 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             visible: openPlaylistId >= 0
-                            spacing: 8
+                            spacing: space2
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                spacing: 8
-                                Button {
-                                    text: "\u2039 Playlists"
+                                spacing: space2
+                                IconButton {
+                                    glyph: "‹"
                                     onClicked: openPlaylistId = -1
                                 }
                                 Text {
@@ -1650,10 +2507,13 @@ ApplicationWindow {
                                     text: openPlaylistName
                                     color: primaryText
                                     font.bold: true
-                                    font.pixelSize: 18
+                                    font.pixelSize: 20
                                     elide: Text.ElideRight
                                 }
-                                Button {
+                                AccentButton {
+                                    implicitHeight: 40
+                                    primary: false
+                                    font.pixelSize: 14
                                     text: "Delete"
                                     onClicked: deletePlaylistDialog.open()
                                 }
@@ -1661,7 +2521,8 @@ ApplicationWindow {
 
                             AccentButton {
                                 Layout.fillWidth: true
-                                glyph: "\u25b6"
+                                Layout.maximumWidth: 420
+                                glyph: "▶"
                                 text: openPlaylistItems.length === 0 ? "Playlist is empty"
                                     : "Play all (" + openPlaylistItems.length + ")"
                                 enabled: openPlaylistItems.length > 0
@@ -1680,349 +2541,221 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 clip: true
-                                spacing: 6
+                                spacing: space2
                                 // A count keeps the delegates (and their buttons) alive
                                 // across refreshes.
                                 model: openPlaylistItems.length
-                                delegate: Rectangle {
-                                    readonly property var item: openPlaylistItems[index] || ({})
-                                    readonly property bool isCurrent: queueActive
-                                        && playQueuePlaylistId === openPlaylistId
-                                        && item.id === loadedMediaId
+                                delegate: ListRow {
+                                    entry: openPlaylistItems[index] || ({})
                                     width: ListView.view.width
-                                    height: 72
-                                    radius: 10
-                                    color: isCurrent ? serviceAccentSoft : surfaceBackground
-                                    border.width: isCurrent ? 3 : 1
-                                    border.color: isCurrent ? serviceAccent : (isDarkTheme ? "#334155" : "#d7dfdb")
-
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: 10
-                                        anchors.rightMargin: 6
-                                        spacing: 6
-
-                                        // Tapping the title plays from this item on.
-                                        Item {
-                                            Layout.fillWidth: true
-                                            Layout.fillHeight: true
-                                            ColumnLayout {
-                                                anchors.fill: parent
-                                                anchors.topMargin: 8
-                                                anchors.bottomMargin: 8
-                                                spacing: 2
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    text: (isCurrent ? "\u25b6 " : (index + 1) + ". ") + (item.title || "")
-                                                    color: isCurrent ? (isDarkTheme ? "#111827" : primaryText) : primaryText
-                                                    font.bold: true
-                                                    font.pixelSize: 14
-                                                    elide: Text.ElideRight
-                                                }
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    text: (item.author || item.serviceId || "")
-                                                        + (item.durationSeconds > 0 ? "  \u00b7  " + formatPlaybackTime(item.durationSeconds * 1000) : "")
-                                                    color: isCurrent ? (isDarkTheme ? "#334155" : secondaryText) : secondaryText
-                                                    font.pixelSize: 12
-                                                    elide: Text.ElideRight
-                                                }
-                                            }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                onClicked: playPlaylist(openPlaylistId, openPlaylistName, openPlaylistItems, index)
-                                            }
-                                        }
-                                        Button {
-                                            implicitWidth: 44
-                                            text: "\u25b2"
-                                            enabled: index > 0
-                                            onClicked: foopipeApp.movePlaylistItem(openPlaylistId, item.itemId, -1)
-                                        }
-                                        Button {
-                                            implicitWidth: 44
-                                            text: "\u25bc"
-                                            enabled: index < openPlaylistItems.length - 1
-                                            onClicked: foopipeApp.movePlaylistItem(openPlaylistId, item.itemId, 1)
-                                        }
-                                        Button {
-                                            implicitWidth: 44
-                                            text: "\u2715"
-                                            onClicked: {
-                                                const title = item.title
-                                                if (foopipeApp.removePlaylistItem(openPlaylistId, item.itemId))
-                                                    showToast("Removed from " + openPlaylistName + ": " + title)
-                                            }
+                                    title: (highlighted ? "▶ " : (index + 1) + ". ") + (entry.title || "")
+                                    subtitle: (entry.author || entry.serviceId || "")
+                                        + (entry.durationSeconds > 0 ? "  ·  " + formatPlaybackTime(entry.durationSeconds * 1000) : "")
+                                    thumbnail: entry.thumbnailUrl || ""
+                                    highlighted: queueActive && playQueuePlaylistId === openPlaylistId
+                                        && entry.id === loadedMediaId
+                                    // Tapping the row plays from this item on.
+                                    onTapped: playPlaylist(openPlaylistId, openPlaylistName, openPlaylistItems, index)
+                                    IconButton {
+                                        size: 40
+                                        glyph: "▲"
+                                        enabled: index > 0
+                                        onClicked: foopipeApp.movePlaylistItem(openPlaylistId, entry.itemId, -1)
+                                    }
+                                    IconButton {
+                                        size: 40
+                                        glyph: "▼"
+                                        enabled: index < openPlaylistItems.length - 1
+                                        onClicked: foopipeApp.movePlaylistItem(openPlaylistId, entry.itemId, 1)
+                                    }
+                                    IconButton {
+                                        size: 40
+                                        glyph: "✕"
+                                        onClicked: {
+                                            const title = entry.title
+                                            if (foopipeApp.removePlaylistItem(openPlaylistId, entry.itemId))
+                                                showToast("Removed from " + openPlaylistName + ": " + title)
                                         }
                                     }
                                 }
                             }
                         }
-
-                        Label {
-                            Layout.fillWidth: true
-                            visible: openPlaylistId < 0 && foopipeApp.playlists.length === 0
-                            text: "No playlists yet. Create one above, or tap \"+ Playlist\" on a video."
-                            color: secondaryText
-                            horizontalAlignment: Text.AlignHCenter
-                        }
                     }
                 }
+
+                // ---------------- Library ----------------
                 Item {
                     ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 16
-                        spacing: 8
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.topMargin: space4
+                        width: contentWidth
+                        spacing: space2
 
-                        Text {
-                            text: "Library and history"
-                            color: primaryText
-                            font.bold: true
-                            font.pixelSize: 18
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                Layout.fillWidth: true
-                                text: "Watch history (" + foopipeApp.watchHistory.length + ")"
-                                color: primaryText
-                                font.bold: true
-                                font.pixelSize: 15
-                            }
-                            Button {
-                                text: "Clear all"
-                                enabled: foopipeApp.watchHistory.length > 0
-                                onClicked: {
-                                    clearHistoryDialog.which = "watch"
-                                    clearHistoryDialog.open()
-                                }
-                            }
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            visible: foopipeApp.watchHistory.length === 0
-                            text: "Videos you play appear here. Tap one to play it again."
-                            color: secondaryText
-                            wrapMode: Text.Wrap
-                        }
+                        PageTitle { text: "Library" }
 
-                        ListView {
+                        // Tablet landscape: both histories side by side.
+                        GridLayout {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.preferredHeight: 3
-                            visible: foopipeApp.watchHistory.length > 0
-                            clip: true
-                            spacing: 6
-                            model: foopipeApp.watchHistory.length
-                            delegate: Rectangle {
-                                readonly property var entry: foopipeApp.watchHistory[index] || ({})
-                                readonly property bool isLoaded: playerBusy && entry.mediaId === loadedMediaId
-                                width: ListView.view.width
-                                height: 68
-                                radius: 10
-                                color: surfaceBackground
-                                border.width: isLoaded ? 3 : 1
-                                border.color: isLoaded ? serviceAccent : (isDarkTheme ? "#334155" : "#d7dfdb")
+                            columns: layoutMode === "tabletLandscape" || isDesktopLayout ? 2 : 1
+                            columnSpacing: space5
+                            rowSpacing: space2
 
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.preferredHeight: 3
+                                Layout.preferredWidth: 1
+                                spacing: space2
                                 RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 6
-                                    spacing: 6
-                                    Item {
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        ColumnLayout {
-                                            anchors.fill: parent
-                                            anchors.topMargin: 8
-                                            anchors.bottomMargin: 8
-                                            spacing: 2
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: (isLoaded ? "\u25b6 " : "") + (entry.title || entry.mediaId || "")
-                                                color: primaryText
-                                                font.bold: true
-                                                font.pixelSize: 14
-                                                elide: Text.ElideRight
-                                            }
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: historyDetails(entry)
-                                                color: secondaryText
-                                                font.pixelSize: 12
-                                                elide: Text.ElideRight
-                                            }
-                                        }
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            onClicked: playFromHistory(entry)
-                                        }
-                                    }
-                                    Button {
-                                        implicitWidth: 44
-                                        text: "\u25b6"
-                                        onClicked: playFromHistory(entry)
-                                    }
-                                    Button {
-                                        implicitWidth: 44
-                                        text: "\u2715"
-                                        onClicked: foopipeApp.removeWatchHistoryItem(entry.serviceId, entry.mediaId)
-                                    }
-                                }
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                Layout.fillWidth: true
-                                text: "Search history (" + foopipeApp.recentSearches.length + ")"
-                                color: primaryText
-                                font.bold: true
-                                font.pixelSize: 15
-                            }
-                            Button {
-                                text: "Clear all"
-                                enabled: foopipeApp.recentSearches.length > 0
-                                onClicked: {
-                                    clearHistoryDialog.which = "search"
-                                    clearHistoryDialog.open()
-                                }
-                            }
-                        }
-
-                        ListView {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.preferredHeight: 2
-                            clip: true
-                            model: foopipeApp.recentSearches.length
-                            delegate: ItemDelegate {
-                                readonly property string searchText: foopipeApp.recentSearches[index] || ""
-                                width: ListView.view.width
-                                contentItem: RowLayout {
+                                    Layout.fillWidth: true
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "\u2315  " + searchText
+                                        text: "Watch history (" + foopipeApp.watchHistory.length + ")"
                                         color: primaryText
-                                        elide: Text.ElideRight
+                                        font.bold: true
+                                        font.pixelSize: 16
                                     }
-                                    Button {
-                                        implicitWidth: 44
-                                        text: "\u2715"
-                                        onClicked: foopipeApp.removeRecentSearch(searchText)
+                                    AccentButton {
+                                        implicitHeight: 36
+                                        primary: false
+                                        font.pixelSize: 13
+                                        text: "Clear all"
+                                        enabled: foopipeApp.watchHistory.length > 0
+                                        onClicked: {
+                                            clearHistoryDialog.which = "watch"
+                                            clearHistoryDialog.open()
+                                        }
                                     }
                                 }
-                                onClicked: {
-                                    searchInput.text = searchText
-                                    activeView = 0
-                                    runSearch()
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: foopipeApp.watchHistory.length === 0
+                                    text: "Videos you play appear here. Tap one to play it again."
+                                    color: secondaryText
+                                    wrapMode: Text.Wrap
+                                }
+                                ListView {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    visible: foopipeApp.watchHistory.length > 0
+                                    clip: true
+                                    spacing: space2
+                                    model: foopipeApp.watchHistory.length
+                                    delegate: ListRow {
+                                        entry: foopipeApp.watchHistory[index] || ({})
+                                        width: ListView.view.width
+                                        title: (highlighted ? "▶ " : "") + (entry.title || entry.mediaId || "")
+                                        subtitle: historyDetails(entry)
+                                        thumbnail: entry.thumbnailUrl || ""
+                                        symbol: "◷"
+                                        highlighted: playerBusy && entry.mediaId === loadedMediaId
+                                        onTapped: playFromHistory(entry)
+                                        IconButton {
+                                            size: 40
+                                            glyph: "✕"
+                                            onClicked: foopipeApp.removeWatchHistoryItem(entry.serviceId, entry.mediaId)
+                                        }
+                                    }
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.preferredHeight: 2
+                                Layout.preferredWidth: 1
+                                spacing: space2
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "Search history (" + foopipeApp.recentSearches.length + ")"
+                                        color: primaryText
+                                        font.bold: true
+                                        font.pixelSize: 16
+                                    }
+                                    AccentButton {
+                                        implicitHeight: 36
+                                        primary: false
+                                        font.pixelSize: 13
+                                        text: "Clear all"
+                                        enabled: foopipeApp.recentSearches.length > 0
+                                        onClicked: {
+                                            clearHistoryDialog.which = "search"
+                                            clearHistoryDialog.open()
+                                        }
+                                    }
+                                }
+                                ListView {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    clip: true
+                                    spacing: space1
+                                    model: foopipeApp.recentSearches.length
+                                    delegate: ListRow {
+                                        entry: foopipeApp.recentSearches[index] || ""
+                                        width: ListView.view.width
+                                        implicitHeight: 52
+                                        title: entry
+                                        symbol: "⌕"
+                                        onTapped: {
+                                            searchInput.text = entry
+                                            activeView = 0
+                                            runSearch()
+                                        }
+                                        IconButton {
+                                            size: 36
+                                            glyph: "✕"
+                                            onClicked: foopipeApp.removeRecentSearch(entry)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
+                // ---------------- Settings ----------------
                 Item {
                     Flickable {
                         anchors.fill: parent
                         contentWidth: width
-                        contentHeight: settingsContent.height + 32
+                        contentHeight: settingsContent.implicitHeight + 2 * space4
                         clip: true
 
                         ColumnLayout {
                             id: settingsContent
-                            x: root.isCompact ? 12 : 24
-                            width: root.width < 568 ? root.width - 24 : Math.min(720, root.width - 48)
-                            y: 16
-                            spacing: 12
+                            x: (parent.width - width) / 2
+                            y: space4
+                            width: contentWidth
+                            spacing: space3
 
-                            Text {
-                                text: "Settings"
-                                color: primaryText
-                                font.pixelSize: 24
-                                font.bold: true
-                            }
+                            PageTitle { text: "Settings" }
 
                             Text {
                                 text: foopipeApp.appName + " version " + foopipeApp.version
                                 color: secondaryText
                             }
 
-                            Frame {
+                            GridLayout {
                                 Layout.fillWidth: true
-                                padding: 14
-                                background: Rectangle { radius: 8; color: surfaceBackground; border.color: isDarkTheme ? "#334155" : "#dde6e1" }
+                                columns: layoutMode === "tabletLandscape" || isDesktopLayout ? 2 : 1
+                                columnSpacing: space3
+                                rowSpacing: space3
 
-                                ColumnLayout {
-                                    anchors.fill: parent
-                                    spacing: 8
-
-                                    Text { text: "Appearance"; color: primaryText; font.bold: true }
-                                    Repeater {
-                                        model: ["Light", "Dark", "True Black"]
-                                        delegate: RadioButton {
-                                            Layout.fillWidth: true
-                                            text: modelData
-                                            checked: (modelData === "Light" && themeMode === "light") || (modelData === "Dark" && themeMode === "dark") || (modelData === "True Black" && themeMode === "true_black")
-                                            onClicked: setTheme(modelData === "Light" ? "light" : (modelData === "Dark" ? "dark" : "true_black"))
-                                            contentItem: Text { text: parent.text; color: primaryText; leftPadding: parent.indicator.width + 8; verticalAlignment: Text.AlignVCenter }
-                                        }
-                                    }
-                                }
-                            }
-
-                            Frame {
-                                Layout.fillWidth: true
-                                padding: 14
-                                background: Rectangle { radius: 8; color: surfaceBackground; border.color: isDarkTheme ? "#334155" : "#dde6e1" }
-
-                                ColumnLayout {
-                                    anchors.fill: parent
-                                    spacing: 8
-
-                                    Text { text: "Content"; color: primaryText; font.bold: true }
-                                    ComboBox {
-                                        Layout.fillWidth: true
-                                        palette.text: primaryText
-                                        palette.button: surfaceBackground
-                                        palette.buttonText: primaryText
-                                        palette.base: surfaceBackground
-                                        palette.highlight: serviceAccent
-                                        background: Rectangle { radius: 6; color: surfaceBackground; border.color: isDarkTheme ? "#475569" : "#d7dfdb" }
-                                        model: ["youtube", "soundcloud", "peertube", "bandcamp", "mediaccc"]
-                                        Component.onCompleted: currentIndex = Math.max(0, model.indexOf(foopipeApp.getSetting("defaultService", "youtube").toString()))
-                                        onActivated: setPreference("defaultService", currentText)
-                                    }
-                                }
-                            }
-
-                            Frame {
-                                Layout.fillWidth: true
-                                padding: 14
-                                background: Rectangle { radius: 8; color: surfaceBackground; border.color: isDarkTheme ? "#334155" : "#dde6e1" }
-
-                                ColumnLayout {
-                                    anchors.fill: parent
-                                    spacing: 8
-
-                                    Text { text: "Player"; color: primaryText; font.bold: true }
-                                    Switch {
+                                SettingsGroup {
+                                    title: "Player"
+                                    SettingSwitch {
                                         text: "Autoplay next item"
                                         Binding on checked { value: autoplayEnabled }
                                         onToggled: setAutoplay(checked)
-                                        contentItem: Text { text: parent.text; color: primaryText; leftPadding: parent.indicator.width + 8; verticalAlignment: Text.AlignVCenter }
                                     }
                                     Text { text: "Video quality"; color: secondaryText }
-                                    ComboBox {
+                                    SettingCombo {
                                         id: videoQualityBox
-                                        Layout.fillWidth: true
-                                        palette.text: primaryText
-                                        palette.button: surfaceBackground
-                                        palette.buttonText: primaryText
-                                        palette.base: surfaceBackground
-                                        palette.highlight: serviceAccent
-                                        background: Rectangle { radius: 6; color: surfaceBackground; border.color: isDarkTheme ? "#475569" : "#d7dfdb" }
                                         // Stored values, see core/playback/StreamSelection.h.
                                         readonly property var values: ["best", "1080", "720", "480", "low"]
                                         model: ["Best available", "Up to 1080p", "Up to 720p", "Up to 480p", "Lowest (data saver)"]
@@ -2036,57 +2769,78 @@ ApplicationWindow {
                                         font.pixelSize: 12
                                         wrapMode: Text.WordWrap
                                     }
-                                    Switch {
+                                    SettingSwitch {
                                         text: "Audio only (no video)"
                                         checked: foopipeApp.getSetting("audioOnly", "false").toString() === "true"
                                         onToggled: setPreference("audioOnly", checked ? "true" : "false")
-                                        contentItem: Text { text: parent.text; color: primaryText; leftPadding: parent.indicator.width + 8; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap }
                                     }
-                                    Switch {
+                                    SettingSwitch {
                                         text: "Background playback"
                                         checked: foopipeApp.getSetting("backgroundPlayback", "false").toString() === "true"
                                         onToggled: setPreference("backgroundPlayback", checked ? "true" : "false")
-                                        contentItem: Text { text: parent.text; color: primaryText; leftPadding: parent.indicator.width + 8; verticalAlignment: Text.AlignVCenter }
                                     }
                                 }
-                            }
 
-                            Frame {
-                                Layout.fillWidth: true
-                                padding: 14
-                                background: Rectangle { radius: 8; color: surfaceBackground; border.color: isDarkTheme ? "#334155" : "#dde6e1" }
+                                SettingsGroup {
+                                    title: "Appearance"
+                                    // Desktop monitors only; Ubuntu Touch scales by itself.
+                                    Text {
+                                        visible: Qt.platform.pluginName !== "ubuntumirclient"
+                                        text: "Interface size"
+                                        color: secondaryText
+                                    }
+                                    SettingCombo {
+                                        visible: Qt.platform.pluginName !== "ubuntumirclient"
+                                        readonly property var values: ["100", "125", "150", "175", "200"]
+                                        model: ["Automatic (system scaling)", "125 %", "150 %", "175 %", "200 %"]
+                                        Component.onCompleted: currentIndex = Math.max(0, values.indexOf(foopipeApp.getSetting("uiScale", "100").toString()))
+                                        onActivated: {
+                                            setPreference("uiScale", values[currentIndex])
+                                            showToast("Interface size applies after restarting " + foopipeApp.appName)
+                                        }
+                                    }
+                                    Repeater {
+                                        model: ["Light", "Dark", "True Black"]
+                                        delegate: RadioButton {
+                                            id: themeRadio
+                                            Layout.fillWidth: true
+                                            text: modelData
+                                            checked: (modelData === "Light" && themeMode === "light") || (modelData === "Dark" && themeMode === "dark") || (modelData === "True Black" && themeMode === "true_black")
+                                            onClicked: setTheme(modelData === "Light" ? "light" : (modelData === "Dark" ? "dark" : "true_black"))
+                                            contentItem: Text { text: themeRadio.text; color: primaryText; leftPadding: themeRadio.indicator.width + 8; verticalAlignment: Text.AlignVCenter }
+                                        }
+                                    }
+                                }
 
-                                ColumnLayout {
-                                    anchors.fill: parent
-                                    spacing: 8
-                                    Text { text: "Downloads and privacy"; color: primaryText; font.bold: true }
-                                    ComboBox {
-                                        Layout.fillWidth: true
-                                        palette.text: primaryText
-                                        palette.button: surfaceBackground
-                                        palette.buttonText: primaryText
-                                        palette.base: surfaceBackground
-                                        palette.highlight: serviceAccent
-                                        background: Rectangle { radius: 6; color: surfaceBackground; border.color: isDarkTheme ? "#475569" : "#d7dfdb" }
+                                SettingsGroup {
+                                    title: "Content"
+                                    Text { text: "Service at start"; color: secondaryText }
+                                    SettingCombo {
+                                        model: ["youtube", "soundcloud", "peertube", "bandcamp", "mediaccc"]
+                                        Component.onCompleted: currentIndex = Math.max(0, model.indexOf(foopipeApp.getSetting("defaultService", "youtube").toString()))
+                                        onActivated: setPreference("defaultService", currentText)
+                                    }
+                                }
+
+                                SettingsGroup {
+                                    title: "Downloads and privacy"
+                                    SettingCombo {
                                         model: ["Best available", "Audio only", "High quality", "Data saver"]
                                     }
-                                    Switch {
+                                    SettingSwitch {
                                         text: "Confirm downloads on mobile data"
                                         checked: foopipeApp.getSetting("confirmMobileDownloads", "true").toString() === "true"
                                         onToggled: setPreference("confirmMobileDownloads", checked ? "true" : "false")
-                                        contentItem: Text { text: parent.text; color: primaryText; leftPadding: parent.indicator.width + 8; verticalAlignment: Text.AlignVCenter }
                                     }
-                                    Switch {
+                                    SettingSwitch {
                                         text: "Save watch history"
                                         checked: foopipeApp.getSetting("saveWatchHistory", "true").toString() === "true"
                                         onToggled: setPreference("saveWatchHistory", checked ? "true" : "false")
-                                        contentItem: Text { text: parent.text; color: primaryText; leftPadding: parent.indicator.width + 8; verticalAlignment: Text.AlignVCenter }
                                     }
-                                    Switch {
+                                    SettingSwitch {
                                         text: "Save search history"
                                         checked: foopipeApp.getSetting("saveSearchHistory", "true").toString() === "true"
                                         onToggled: setPreference("saveSearchHistory", checked ? "true" : "false")
-                                        contentItem: Text { text: parent.text; color: primaryText; leftPadding: parent.indicator.width + 8; verticalAlignment: Text.AlignVCenter }
                                     }
                                 }
                             }
@@ -2096,89 +2850,33 @@ ApplicationWindow {
             }
         }
 
+        // ---------------- Player ----------------
         Item {
             id: playerScreen
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: activeView === 6
 
-            ColumnLayout {
+            // Portrait: video on top, the panel below. Landscape: video on
+            // the left, the panel on the right. The video item is always the
+            // first child of this grid and never re-parented: media-hub needs
+            // its VideoOutput for the whole session.
+            GridLayout {
                 anchors.fill: parent
-                anchors.margins: playerFullScreen ? 0 : (root.isCompact ? 12 : 24)
-                spacing: playerFullScreen ? 0 : 10
-
-                RowLayout {
-                    visible: !playerFullScreen
-                    Layout.fillWidth: true
-
-                    Button {
-                        text: "Back"
-                        onClicked: activeView = 0
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1   // take the space left, not the title's length
-                        spacing: 2
-                        Text {
-                            Layout.fillWidth: true
-                            text: selectedResult ? selectedResult.title : "Now playing"
-                            color: primaryText
-                            font.pixelSize: 17
-                            font.bold: true
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: selectedResult ? (selectedResult.author || selectedResult.type) : ""
-                            color: secondaryText
-                            font.pixelSize: 12
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                }
-
-                // Playlist playback: position and previous/next.
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: queueActive && !playerFullScreen
-                    spacing: 8
-                    AccentButton {
-                        primary: false
-                        implicitHeight: 40
-                        font.pixelSize: 14
-                        text: "\u23ee Prev"
-                        enabled: playQueueIndex > 0
-                        onClicked: playQueueAt(playQueueIndex - 1)
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Playlist: " + playQueueName + "  \u00b7  " + (playQueueIndex + 1) + " / " + playQueue.length
-                        color: primaryText
-                        font.bold: true
-                        font.pixelSize: 13
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                    }
-                    AccentButton {
-                        primary: false
-                        implicitHeight: 40
-                        font.pixelSize: 14
-                        text: "Next \u23ed"
-                        enabled: playQueueIndex + 1 < playQueue.length
-                        onClicked: playQueueAt(playQueueIndex + 1)
-                    }
-                }
+                anchors.margins: playerFullScreen ? 0 : (layoutMode === "phonePortrait" ? 0 : space3)
+                columns: playerSideBySide ? 2 : 1
+                columnSpacing: space4
+                rowSpacing: 0
 
                 Rectangle {
+                    id: videoBox
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 160
-                    Layout.preferredHeight: root.height * 0.52
+                    Layout.fillHeight: playerFullScreen || playerSideBySide
+                    Layout.preferredWidth: playerSideBySide ? (layoutMode === "phoneLandscape" ? 50 : (isDesktopLayout ? 70 : 64)) : -1
+                    Layout.preferredHeight: playerFullScreen || playerSideBySide ? -1
+                        : Math.min(width * 9 / 16, root.height * 0.45)
                     color: "#000000"
-                    radius: playerFullScreen ? 0 : 8
+                    radius: playerFullScreen || layoutMode === "phonePortrait" ? 0 : radiusCard
                     clip: true
 
                     // In full screen a tap shows the controls for a few seconds.
@@ -2189,12 +2887,34 @@ ApplicationWindow {
                         onClicked: fullScreenControls.show()
                     }
 
-                    // Full-screen toggle in the corner of the video.
+                    // Back (portrait) and full-screen toggle on the video.
+                    Rectangle {
+                        z: 6
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.margins: space2
+                        width: 40
+                        height: 40
+                        radius: 20
+                        color: "#a6000000"
+                        visible: !playerFullScreen && !playerSideBySide
+                        Text {
+                            anchors.centerIn: parent
+                            text: "‹"
+                            color: "#ffffff"
+                            font.pixelSize: 24
+                            font.bold: true
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: activeView = 0
+                        }
+                    }
                     Rectangle {
                         z: 6
                         anchors.right: parent.right
                         anchors.top: parent.top
-                        anchors.margins: 8
+                        anchors.margins: space2
                         width: fullScreenLabel.implicitWidth + 24
                         height: 36
                         radius: 18
@@ -2203,7 +2923,7 @@ ApplicationWindow {
                         Text {
                             id: fullScreenLabel
                             anchors.centerIn: parent
-                            text: playerFullScreen ? "\u2715  Exit full screen" : "Full screen"
+                            text: playerFullScreen ? "✕  Exit full screen" : "⛶  Full screen"
                             color: "#ffffff"
                             font.pixelSize: 13
                             font.bold: true
@@ -2235,8 +2955,8 @@ ApplicationWindow {
                         }
                         RowLayout {
                             anchors.fill: parent
-                            anchors.margins: 12
-                            spacing: 8
+                            anchors.margins: space3
+                            spacing: space2
                             Text {
                                 text: formatPlaybackTime(lastPosition) + " / " + formatPlaybackTime(mediaPlayer.duration)
                                 color: "#ffffff"
@@ -2244,19 +2964,19 @@ ApplicationWindow {
                                 font.bold: true
                             }
                             Item { Layout.fillWidth: true }
-                            AccentButton {
-                                primary: false
-                                font.pixelSize: 14
-                                text: "\u221210s"
+                            IconButton {
+                                glyph: "−10"
+                                size: 48
                                 enabled: canSeek
                                 onClicked: {
                                     seekTo(lastPosition - 10000)
                                     fullScreenControls.show()
                                 }
                             }
-                            AccentButton {
-                                glyph: mediaPlayer.playbackState === MediaPlayer.PlayingState ? "\u275a\u275a" : "\u25b6"
-                                text: mediaPlayer.playbackState === MediaPlayer.PlayingState ? "Pause" : "Play"
+                            IconButton {
+                                filled: true
+                                size: 56
+                                glyph: mediaPlayer.playbackState === MediaPlayer.PlayingState ? "❚❚" : "▶"
                                 onClicked: {
                                     if (mediaPlayer.playbackState === MediaPlayer.PlayingState)
                                         foopipeApp.pausePlayback()
@@ -2265,10 +2985,9 @@ ApplicationWindow {
                                     fullScreenControls.show()
                                 }
                             }
-                            AccentButton {
-                                primary: false
-                                font.pixelSize: 14
-                                text: "+10s"
+                            IconButton {
+                                glyph: "+10"
+                                size: 48
                                 enabled: canSeek
                                 onClicked: {
                                     seekTo(lastPosition + 10000)
@@ -2283,7 +3002,7 @@ ApplicationWindow {
                     // false and cannot be used to decide what to show.
                     Image {
                         anchors.fill: parent
-                        source: selectedResult && selectedResult.thumbnailUrl ? selectedResult.thumbnailUrl : ""
+                        source: loadedThumbnail
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         visible: mediaPlayer.playbackState !== MediaPlayer.PlayingState
@@ -2311,7 +3030,7 @@ ApplicationWindow {
                         visible: (foopipeApp.workInProgress || awaitingPlayback) && activeView === 6
                         Image {
                             anchors.fill: parent
-                            source: selectedResult && selectedResult.thumbnailUrl ? selectedResult.thumbnailUrl : ""
+                            source: loadedThumbnail
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
                             opacity: 0.35
@@ -2319,7 +3038,7 @@ ApplicationWindow {
                         ColumnLayout {
                             anchors.centerIn: parent
                             width: parent.width - 48
-                            spacing: 10
+                            spacing: space2
                             BusyIndicator {
                                 Layout.alignment: Qt.AlignHCenter
                                 running: parent.parent.visible
@@ -2336,16 +3055,8 @@ ApplicationWindow {
                             Text {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
-                                elide: Text.ElideRight
-                                text: loadedTitle
-                                color: "#ffffff"
-                                font.pixelSize: 14
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
                                 wrapMode: Text.Wrap
-                                visible: foopipeApp.workInProgress
+                                visible: foopipeApp.workInProgress && videoBox.height > 200
                                 text: "Fetching the stream usually takes 15–20 seconds."
                                 color: "#e5e7eb"
                                 font.pixelSize: 13
@@ -2366,7 +3077,7 @@ ApplicationWindow {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        anchors.margins: 12
+                        anchors.margins: space3
                         visible: mediaPlayer.status === MediaPlayer.Loading
                             || mediaPlayer.status === MediaPlayer.Buffering
                             || mediaPlayer.status === MediaPlayer.Stalled
@@ -2374,263 +3085,456 @@ ApplicationWindow {
                     }
                 }
 
-                RowLayout {
+                // Title, seek bar, controls, actions and up next.
+                Flickable {
+                    id: playerPanel
                     visible: !playerFullScreen
                     Layout.fillWidth: true
-                    Text { text: formatPlaybackTime(lastPosition); color: secondaryText }
-                    Slider {
-                        id: seekSlider
-                        Layout.fillWidth: true
-                        from: 0
-                        to: Math.max(1, mediaPlayer.duration)
-                        enabled: canSeek
-                        // Seek once on release: media-hub drops seeks that come
-                        // less than 250 ms apart, so seeking while dragging
-                        // landed at a random point of the drag.
-                        property real dragTarget: 0
-                        onMoved: dragTarget = value
-                        onPressedChanged: if (!pressed) seekTo(dragTarget)
-                    }
-                    Binding {
-                        target: seekSlider
-                        property: "value"
-                        value: lastPosition
-                        when: !seekSlider.pressed
-                    }
-                    Text { text: formatPlaybackTime(mediaPlayer.duration); color: secondaryText }
-                }
-
-                Text {
-                    visible: !playerFullScreen
-                    Layout.fillWidth: true
-                    text: playbackDetails()
-                    color: secondaryText
-                    font.pixelSize: 12
-                    elide: Text.ElideRight
-                }
-
-                RowLayout {
-                    visible: !playerFullScreen
-                    Layout.fillWidth: true
-                    // Buttons share the row equally; at their natural widths four
-                    // buttons are wider than a phone screen and pushed the whole
-                    // player page past the right edge.
-                    spacing: 8
-                    AccentButton {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 2
-                        primary: false
-                        font.pixelSize: 14
-                        leftPadding: 4
-                        rightPadding: 4
-                        text: "−10s"
-                        enabled: canSeek
-                        onClicked: seekTo(lastPosition - 10000)
-                    }
-                    AccentButton {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 4
-                        implicitHeight: 54
-                        leftPadding: 4
-                        rightPadding: 4
-                        font.pixelSize: root.isCompact ? 15 : 16
-                        glyph: mediaPlayer.playbackState === MediaPlayer.PlayingState ? "❚❚" : "▶"
-                        text: mediaPlayer.playbackState === MediaPlayer.PlayingState ? "Pause" : "Play"
-                        enabled: mediaPlayer.source.toString().length > 0
-                        onClicked: mediaPlayer.playbackState === MediaPlayer.PlayingState
-                            ? foopipeApp.pausePlayback()
-                            : foopipeApp.resumePlayback()
-                    }
-                    AccentButton {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 2
-                        primary: false
-                        font.pixelSize: 14
-                        leftPadding: 4
-                        rightPadding: 4
-                        text: "+10s"
-                        enabled: canSeek
-                        onClicked: seekTo(lastPosition + 10000)
-                    }
-                    AccentButton {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 2
-                        primary: false
-                        font.pixelSize: 14
-                        Layout.maximumWidth: root.isCompact ? 56 : 200
-                        leftPadding: 4
-                        rightPadding: 4
-                        glyph: "■"
-                        text: root.isCompact ? "" : "Stop"
-                        enabled: mediaPlayer.source.toString().length > 0 || foopipeApp.workInProgress
-                        onClicked: {
-                            userStopped = true
-                            startWatchdog.stop()
-                            foopipeApp.cancelPendingPlayback()
-                            awaitingPlayback = false
-                            foopipeApp.stopPlayback()
-                        }
-                    }
-                }
-
-                // Shown when the video didn't start (#48): play the sound only,
-                // once or from now on.
-                Rectangle {
-                    Layout.fillWidth: true
-                    visible: videoFailed && !playerFullScreen
-                    implicitHeight: videoFailedColumn.implicitHeight + 24
-                    radius: 8
-                    color: surfaceBackground
-                    border.color: serviceAccent
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: playerSideBySide ? (layoutMode === "phoneLandscape" ? 50 : (isDesktopLayout ? 30 : 36)) : -1
+                    Layout.maximumWidth: isDesktopLayout ? 520 : -1
+                    contentHeight: playerColumn.implicitHeight + 2 * space3
+                    clip: true
 
                     ColumnLayout {
-                        id: videoFailedColumn
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        spacing: 8
+                        id: playerColumn
+                        x: layoutMode === "phonePortrait" ? space3 : 0
+                        y: space3
+                        width: playerPanel.width - 2 * x
+                        spacing: space2
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: space2
+                            IconButton {
+                                visible: playerSideBySide
+                                size: 40
+                                glyph: "‹"
+                                onClicked: activeView = 0
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: loadedTitle.length > 0 ? loadedTitle : "Nothing playing"
+                                    color: primaryText
+                                    font.pixelSize: 17
+                                    font.bold: true
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 2
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: text.length > 0
+                                    text: loadedAuthor
+                                    color: secondaryText
+                                    font.pixelSize: 13
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+
+                        AccentButton {
+                            Layout.fillWidth: true
+                            visible: canSubscribe(loadedResult)
+                            implicitHeight: 36
+                            primary: !isSubscribedTo(loadedResult)
+                            font.pixelSize: 13
+                            glyph: isSubscribedTo(loadedResult) ? "\u2713" : "\u2665"
+                            text: (isSubscribedTo(loadedResult) ? "Subscribed: " : "Subscribe to ")
+                                + channelLabel(loadedResult)
+                            onClicked: toggleSubscription(loadedResult)
+                        }
+
+                        // Playlist playback: name and position.
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 32
+                            visible: queueActive
+                            radius: 8
+                            color: serviceAccentSoft
+                            Text {
+                                anchors.fill: parent
+                                anchors.leftMargin: space3
+                                anchors.rightMargin: space3
+                                verticalAlignment: Text.AlignVCenter
+                                text: "▤  " + playQueueName + "  ·  " + (playQueueIndex + 1) + " / " + playQueue.length
+                                color: isDarkTheme ? "#111827" : primaryText
+                                font.bold: true
+                                font.pixelSize: 13
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: space2
+                            Text { text: formatPlaybackTime(lastPosition); color: secondaryText; font.pixelSize: 12 }
+                            Slider {
+                                id: seekSlider
+                                Layout.fillWidth: true
+                                from: 0
+                                to: Math.max(1, mediaPlayer.duration)
+                                enabled: canSeek
+                                // Seek once on release: media-hub drops seeks that come
+                                // less than 250 ms apart, so seeking while dragging
+                                // landed at a random point of the drag.
+                                property real dragTarget: 0
+                                onMoved: dragTarget = value
+                                onPressedChanged: if (!pressed) seekTo(dragTarget)
+                            }
+                            Binding {
+                                target: seekSlider
+                                property: "value"
+                                value: lastPosition
+                                when: !seekSlider.pressed
+                            }
+                            Text { text: formatPlaybackTime(mediaPlayer.duration); color: secondaryText; font.pixelSize: 12 }
+                        }
+
+                        // Transport controls, centred.
+                        RowLayout {
+                            Layout.alignment: Qt.AlignHCenter
+                            spacing: layoutMode === "phoneLandscape" ? space1 : (layoutMode === "phonePortrait" ? space2 : space3)
+                            IconButton {
+                                size: controlSize
+                                visible: queueActive
+                                glyph: "\u00ab"
+                                enabled: playQueueIndex > 0
+                                onClicked: playQueueAt(playQueueIndex - 1)
+                            }
+                            IconButton {
+                                size: controlSize
+                                glyph: "−10"
+                                enabled: canSeek
+                                onClicked: seekTo(lastPosition - 10000)
+                            }
+                            IconButton {
+                                filled: true
+                                size: controlSize + 16
+                                glyph: mediaPlayer.playbackState === MediaPlayer.PlayingState ? "❚❚" : "▶"
+                                enabled: mediaPlayer.source.toString().length > 0
+                                onClicked: mediaPlayer.playbackState === MediaPlayer.PlayingState
+                                    ? foopipeApp.pausePlayback()
+                                    : foopipeApp.resumePlayback()
+                            }
+                            IconButton {
+                                size: controlSize
+                                glyph: "+10"
+                                enabled: canSeek
+                                onClicked: seekTo(lastPosition + 10000)
+                            }
+                            IconButton {
+                                size: controlSize
+                                glyph: "\u00bb"
+                                enabled: upNext() !== null
+                                onClicked: playNextAutomatically()
+                            }
+                            IconButton {
+                                size: controlSize
+                                glyph: "■"
+                                enabled: mediaPlayer.source.toString().length > 0 || foopipeApp.workInProgress
+                                onClicked: {
+                                    userStopped = true
+                                    startWatchdog.stop()
+                                    foopipeApp.cancelPendingPlayback()
+                                    awaitingPlayback = false
+                                    foopipeApp.stopPlayback()
+                                }
+                            }
+                        }
 
                         Text {
                             Layout.fillWidth: true
-                            text: "The video did not start. Play the sound instead?"
-                            color: primaryText
-                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
+                            text: playbackDetails()
+                            color: secondaryText
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
                         }
-                        GridLayout {
+
+                        // Shown when the video didn't start (#48): play the sound only,
+                        // once or from now on. When the media service is stuck, say
+                        // so and that a restart helps.
+                        Rectangle {
                             Layout.fillWidth: true
-                            columns: root.isCompact ? 1 : 2
-                            columnSpacing: 8
-                            rowSpacing: 8
-                            AccentButton {
-                                Layout.fillWidth: true
-                                glyph: "\u266b"
-                                text: "Play audio only"
-                                onClicked: {
-                                    videoFailed = false
-                                    audioFallbackTried = true
-                                    awaitingPlayback = true
-                                    foopipeApp.playAudioOnly()
+                            visible: videoFailed || mediaServiceStuck
+                            implicitHeight: videoFailedColumn.implicitHeight + 2 * space3
+                            radius: radiusCard
+                            color: surfaceBackground
+                            border.color: serviceAccent
+
+                            ColumnLayout {
+                                id: videoFailedColumn
+                                anchors.fill: parent
+                                anchors.margins: space3
+                                spacing: space2
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: !mediaServiceStuck
+                                        ? "The video did not start. Play the sound instead?"
+                                        : audioFallbackTried
+                                        ? "Not even the sound started. The sound service has probably stopped, so other apps can't play either. Restart the device, then try again."
+                                        : "Nothing started, although videos have played on this device before. The sound service has probably stopped, so other apps can't play either. Restart the device, then try again."
+                                    color: primaryText
+                                    wrapMode: Text.WordWrap
+                                }
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    visible: videoFailed
+                                    columns: playerColumn.width < 420 ? 1 : 2
+                                    columnSpacing: space2
+                                    rowSpacing: space2
+                                    AccentButton {
+                                        Layout.fillWidth: true
+                                        implicitHeight: 44
+                                        glyph: "♫"
+                                        text: "Play audio only"
+                                        onClicked: {
+                                            videoFailed = false
+                                            mediaServiceStuck = false
+                                            audioFallbackTried = true
+                                            awaitingPlayback = true
+                                            foopipeApp.playAudioOnly()
+                                        }
+                                    }
+                                    AccentButton {
+                                        Layout.fillWidth: true
+                                        implicitHeight: 44
+                                        primary: false
+                                        text: "Always audio only"
+                                        onClicked: {
+                                            setPreference("audioOnly", "true")
+                                            videoFailed = false
+                                            mediaServiceStuck = false
+                                            audioFallbackTried = true
+                                            awaitingPlayback = true
+                                            foopipeApp.playAudioOnly()
+                                            showToast("Audio only is on. Switch it off in Settings › Player.")
+                                        }
+                                    }
                                 }
                             }
+                        }
+
+                        // Actions for the media in the player.
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: space2
                             AccentButton {
                                 Layout.fillWidth: true
+                                implicitHeight: 40
                                 primary: false
-                                text: "Always audio only"
+                                font.pixelSize: 14
+                                glyph: "+"
+                                text: "Playlist"
+                                enabled: loadedResult !== null && !loadedResult.local
                                 onClicked: {
-                                    setPreference("audioOnly", "true")
-                                    videoFailed = false
-                                    audioFallbackTried = true
-                                    awaitingPlayback = true
-                                    foopipeApp.playAudioOnly()
-                                    showToast("Audio only is on. Switch it off in Settings \u203a Player.")
+                                    selectedResult = loadedResult
+                                    addSelectedToPlaylist()
+                                }
+                            }
+                            AccentButton {
+                                Layout.fillWidth: true
+                                implicitHeight: 40
+                                primary: false
+                                font.pixelSize: 14
+                                glyph: "↓"
+                                text: "Download"
+                                enabled: loadedResult !== null && !loadedResult.local
+                                onClicked: {
+                                    selectedResult = loadedResult
+                                    downloadSelected()
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: space2
+                            Switch {
+                                id: autoplaySwitch
+                                // A Binding survives the user's own toggles, so the
+                                // switch also follows changes made in Settings.
+                                Binding on checked { value: autoplayEnabled }
+                                onToggled: {
+                                    setAutoplay(checked)
+                                    showToast(checked ? "Autoplay on: the next item starts by itself"
+                                                      : "Autoplay off: playback stops at the end")
+                                }
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: autoplayEnabled ? "Autoplay on" : "Autoplay off"
+                                color: autoplayEnabled ? primaryText : secondaryText
+                                font.pixelSize: 13
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        autoplaySwitch.toggle()
+                                        autoplaySwitch.toggled()
+                                    }
+                                }
+                            }
+                        }
+
+                        // Ubuntu Touch's media plugin ignores per-player volume (its
+                        // setVolume drops the value) and reports 1.0 as "1%", so the
+                        // slider could never work there. Point to the volume keys instead.
+                        Text {
+                            Layout.fillWidth: true
+                            visible: Qt.platform.pluginName === "ubuntumirclient"
+                            text: "Volume: use the device's volume buttons"
+                            color: secondaryText
+                            font.pixelSize: 12
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: Qt.platform.pluginName !== "ubuntumirclient"
+                            Text { text: "Volume"; color: secondaryText }
+                            Slider {
+                                id: volumeSlider
+                                Layout.fillWidth: true
+                                Layout.maximumWidth: 240
+                                from: 0
+                                to: 1
+                                stepSize: 0.05
+                                value: mediaPlayer.volume
+                                onMoved: mediaPlayer.volume = value
+                            }
+                            Text {
+                                Layout.preferredWidth: 42
+                                text: Math.round(mediaPlayer.volume * 100) + "%"
+                                color: secondaryText
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: mediaPlayer.error !== MediaPlayer.NoError
+                                ? mediaPlayer.errorString
+                                : (mediaPlayer.status === MediaPlayer.Buffering || mediaPlayer.status === MediaPlayer.Stalled
+                                    ? "Buffering..."
+                                    : foopipeApp.status)
+                            color: secondaryText
+                            font.pixelSize: 12
+                            wrapMode: Text.Wrap
+                        }
+
+                        // Up next: the next items of the playlist or the feed.
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.topMargin: space2
+                            visible: upNextItems.length > 0
+                            text: queueActive ? "Next in " + playQueueName : "Up next"
+                            color: primaryText
+                            font.bold: true
+                            font.pixelSize: 16
+                        }
+                        Repeater {
+                            model: upNextItems
+                            delegate: ListRow {
+                                Layout.fillWidth: true
+                                implicitHeight: 64
+                                title: modelData.item.title || ""
+                                subtitle: (modelData.item.author || "")
+                                    + ((modelData.item.durationSeconds || 0) > 0
+                                       ? "  ·  " + formatPlaybackTime(modelData.item.durationSeconds * 1000) : "")
+                                thumbnail: modelData.item.thumbnailUrl || ""
+                                symbol: "▶"
+                                onTapped: {
+                                    if (modelData.queueIndex >= 0) {
+                                        playQueueAt(modelData.queueIndex)
+                                    } else {
+                                        selectedResult = modelData.item
+                                        playSelected()
+                                    }
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
 
-                // Ubuntu Touch's media plugin ignores per-player volume (its
-                // setVolume drops the value) and reports 1.0 as "1%", so the
-                // slider could never work there. Point to the volume keys instead.
-                Text {
-                    Layout.fillWidth: true
-                    visible: !playerFullScreen && Qt.platform.pluginName === "ubuntumirclient"
-                    text: "Volume: use the phone's volume buttons"
-                    color: secondaryText
+        // Mini player: what plays while another page is open.
+        Rectangle {
+            id: miniPlayer
+            Layout.fillWidth: true
+            Layout.preferredHeight: 60
+            visible: playerBusy && activeView !== 6 && !playerFullScreen && !useRail
+            color: surfaceBackground
+
+            Rectangle {
+                anchors.top: parent.top
+                width: mediaPlayer.duration > 0 ? parent.width * Math.min(1, lastPosition / mediaPlayer.duration) : 0
+                height: 2
+                color: serviceAccent
+            }
+            Rectangle {
+                anchors.top: parent.top
+                anchors.topMargin: 2
+                width: parent.width
+                height: 1
+                color: outlineColor
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: activeView = 6
+            }
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: space3
+                anchors.rightMargin: space2
+                anchors.topMargin: 3
+                spacing: space3
+                Rectangle {
+                    Layout.preferredWidth: 72
+                    Layout.preferredHeight: 40
+                    radius: 6
+                    color: "#111827"
+                    clip: true
+                    Image {
+                        anchors.fill: parent
+                        source: loadedThumbnail
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                    }
                 }
-
-                // Actions for the media in the player, and autoplay.
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    visible: !playerFullScreen
-                    spacing: 8
-                    AccentButton {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 2
-                        implicitHeight: 44
-                        primary: false
-                        font.pixelSize: 14
-                        glyph: "+"
-                        text: "Playlist"
-                        enabled: selectedResult !== null && !selectedResult.local
-                        onClicked: addSelectedToPlaylist()
-                    }
-                    AccentButton {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 2
-                        implicitHeight: 44
-                        primary: false
-                        font.pixelSize: 14
-                        glyph: "\u2193"
-                        text: "Download"
-                        enabled: selectedResult !== null && !selectedResult.local
-                        onClicked: downloadSelected()
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !playerFullScreen
-                    spacing: 6
-                    Switch {
-                        id: autoplaySwitch
-                        // A Binding survives the user's own toggles, so the
-                        // switch also follows changes made in Settings.
-                        Binding on checked { value: autoplayEnabled }
-                        onToggled: {
-                            setAutoplay(checked)
-                            showToast(checked ? "Autoplay on: the next item starts by itself"
-                                              : "Autoplay off: playback stops at the end")
-                        }
-                    }
+                    spacing: 0
                     Text {
                         Layout.fillWidth: true
-                        text: !autoplayEnabled ? "Autoplay off"
-                            : (upNext() !== null ? "Autoplay \u00b7 Up next: " + upNext().title
-                                                 : "Autoplay on \u00b7 nothing queued next")
-                        color: autoplayEnabled ? primaryText : secondaryText
+                        text: loadedTitle
+                        color: primaryText
                         font.pixelSize: 13
+                        font.bold: true
                         elide: Text.ElideRight
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: {
-                                autoplaySwitch.toggle()
-                                autoplaySwitch.toggled()
-                            }
-                        }
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !playerFullScreen && Qt.platform.pluginName !== "ubuntumirclient"
-                    Text { text: "Volume"; color: secondaryText }
-                    Slider {
-                        id: volumeSlider
-                        Layout.preferredWidth: root.isCompact ? 140 : 220
-                        from: 0
-                        to: 1
-                        stepSize: 0.05
-                        value: mediaPlayer.volume
-                        onMoved: mediaPlayer.volume = value
                     }
                     Text {
-                        Layout.preferredWidth: 42
-                        text: Math.round(mediaPlayer.volume * 100) + "%"
+                        Layout.fillWidth: true
+                        text: foopipeApp.workInProgress || awaitingPlayback ? "Loading…"
+                            : (mediaPlayer.duration > 0
+                               ? formatPlaybackTime(lastPosition) + " / " + formatPlaybackTime(mediaPlayer.duration)
+                               : loadedAuthor)
                         color: secondaryText
+                        font.pixelSize: 12
+                        elide: Text.ElideRight
                     }
-                    Item { Layout.fillWidth: true }
                 }
-
-                Label {
-                    visible: !playerFullScreen
-                    Layout.fillWidth: true
-                    text: mediaPlayer.error !== MediaPlayer.NoError
-                        ? mediaPlayer.errorString
-                        : (mediaPlayer.status === MediaPlayer.Buffering || mediaPlayer.status === MediaPlayer.Stalled
-                            ? "Buffering..."
-                            : foopipeApp.status)
-                    color: secondaryText
-                    wrapMode: Text.Wrap
+                IconButton {
+                    size: 44
+                    filled: true
+                    glyph: mediaPlayer.playbackState === MediaPlayer.PlayingState ? "❚❚" : "▶"
+                    enabled: mediaPlayer.source.toString().length > 0
+                    onClicked: mediaPlayer.playbackState === MediaPlayer.PlayingState
+                        ? foopipeApp.pausePlayback()
+                        : foopipeApp.resumePlayback()
                 }
             }
         }
@@ -2642,7 +3546,7 @@ ApplicationWindow {
             readonly property var current: runningDownloads.length > 0 ? runningDownloads[0] : null
             readonly property bool showProgress: current !== null && current.state === "downloading"
             Layout.fillWidth: true
-            Layout.preferredHeight: 58
+            Layout.preferredHeight: 52
             visible: activeView !== 1 && !playerFullScreen && (showProgress || downloadNotice.length > 0)
             color: downloadNoticeFailed && !showProgress ? "#dc2626" : primaryText
 
@@ -2655,21 +3559,21 @@ ApplicationWindow {
             }
             ColumnLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
-                anchors.topMargin: 8
-                anchors.bottomMargin: 8
-                spacing: 6
+                anchors.leftMargin: space4
+                anchors.rightMargin: space4
+                anchors.topMargin: space2
+                anchors.bottomMargin: space2
+                spacing: space1
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
                         Layout.fillWidth: true
                         text: downloadBanner.showProgress
-                            ? "\u2193  Downloading " + downloadBanner.current.title
+                            ? "↓  Downloading " + downloadBanner.current.title
                             : downloadNotice
                         color: pageBackground
                         font.bold: true
-                        font.pixelSize: 14
+                        font.pixelSize: 13
                         elide: Text.ElideRight
                     }
                     Text {
@@ -2677,10 +3581,10 @@ ApplicationWindow {
                             ? ((downloadBanner.current.totalBytes || 0) > 0
                                 ? downloadBanner.current.progress + "%"
                                 : formatBytes(downloadBanner.current.downloadedBytes))
-                            : "Show \u203a"
+                            : "Show ›"
                         color: pageBackground
                         font.bold: true
-                        font.pixelSize: 14
+                        font.pixelSize: 13
                     }
                 }
                 ProgressBar {
@@ -2693,59 +3597,82 @@ ApplicationWindow {
             }
         }
 
+        // Bottom navigation (portrait layouts).
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: root.isCompact ? 68 : 72
-            visible: activeView !== 6
+            Layout.preferredHeight: 64
+            visible: !useRail && activeView !== 6
             color: surfaceBackground
+
+            Rectangle {
+                anchors.top: parent.top
+                width: parent.width
+                height: 1
+                color: outlineColor
+            }
 
             RowLayout {
                 anchors.fill: parent
+                anchors.topMargin: 1
                 spacing: 0
 
                 Repeater {
-                    model: [
-                        { label: "Feed", icon: "⌂" },
-                        { label: "Downloads", icon: "↓" },
-                        { label: "Subscriptions", icon: "♥" },
-                        { label: "Playlists", icon: "▤" },
-                        { label: "Library", icon: "◷" }
-                    ]
+                    model: navigationItems.slice(0, 5)
                     delegate: ItemDelegate {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        onClicked: {
-                            activeView = index
-                        }
+                        onClicked: activeView = modelData.view
                         contentItem: Column {
                             spacing: 2
                             anchors.centerIn: parent
-                            Text {
+                            Rectangle {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: modelData.icon
-                                font.pixelSize: root.isCompact ? 19 : 21
-                                color: activeView === index ? serviceAccent : secondaryText
+                                width: 52
+                                height: 28
+                                radius: 14
+                                color: activeView === modelData.view ? serviceAccentSoft : "transparent"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData.icon
+                                    font.pixelSize: 17
+                                    color: activeView === modelData.view ? serviceAccent : secondaryText
+                                }
+                                // New videos in subscriptions.
+                                Rectangle {
+                                    visible: modelData.view === 2 && foopipeApp.newSubscriptionCount > 0
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.rightMargin: -2
+                                    anchors.topMargin: -4
+                                    width: Math.max(18, newCountLabel.implicitWidth + 8)
+                                    height: 18
+                                    radius: 9
+                                    color: "#dc2626"
+                                    Text {
+                                        id: newCountLabel
+                                        anchors.centerIn: parent
+                                        text: foopipeApp.newSubscriptionCount > 99 ? "99+" : foopipeApp.newSubscriptionCount
+                                        color: "#ffffff"
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                    }
+                                }
                             }
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: modelData.label
-                                font.pixelSize: root.isCompact ? 10 : 12
-                                color: activeView === index ? serviceAccent : secondaryText
+                                font.pixelSize: 10
+                                font.bold: activeView === modelData.view
+                                color: activeView === modelData.view ? serviceAccent : secondaryText
                             }
                         }
-                        background: Rectangle {
-                            radius: 8
-                            color: activeView === index ? serviceAccentSoft : "transparent"
-                            border.width: activeView === index ? 2 : 0
-                            border.color: activeView === index ? serviceAccent : "transparent"
-                            scale: activeView === index ? 1.04 : 1.0
-                        }
+                        background: null
                     }
                 }
             }
         }
-    }
-
+        }
+        }
     }
 
     // media-hub sometimes drops a new HTTP stream right after a switch
@@ -2761,6 +3688,12 @@ ApplicationWindow {
     // instead (some devices can't decode video at all, #48).
     property bool videoFailed: false
     property bool audioFallbackTried: false
+    // Nothing starts although this phone has played video before, or not
+    // even the sound starts: the phone's media service is stuck, e.g. after
+    // the sound service (PulseAudio) crashed and media-hub kept talking to
+    // the dead instance. Only a restart helps; the app can't do it itself.
+    property bool mediaServiceStuck: false
+    property bool videoPlayedOnDevice: foopipeApp.getSetting("videoPlayedOnDevice", "false").toString() === "true"
 
     Timer {
         id: reloadGuard
@@ -2792,8 +3725,11 @@ ApplicationWindow {
             } else {
                 awaitingPlayback = false
                 const audio = foopipeApp.extractedVideo.audioStreams || []
+                mediaServiceStuck = audioFallbackTried || videoPlayedOnDevice
                 videoFailed = !audioFallbackTried && audio.length > 0
-                foopipeApp.status = videoFailed
+                foopipeApp.status = mediaServiceStuck
+                    ? "Nothing started. Restart the device, then try again."
+                    : videoFailed
                     ? "The video did not start on this device."
                     : "Could not start this stream. Press Play to try again."
                 foopipeApp.stopPlayback()
@@ -2808,6 +3744,15 @@ ApplicationWindow {
         onPositionChanged: {
             if (position < 0 || (duration > 0 && position > duration))
                 return
+            if (position > 0 && !videoPlayedOnDevice && !audioFallbackTried
+                    && foopipeApp.getSetting("audioOnly", "false").toString() !== "true") {
+                // This phone can play video; remembered so a later failure
+                // points at the media service, not the device.
+                videoPlayedOnDevice = true
+                setPreference("videoPlayedOnDevice", "true")
+            }
+            if (position > 0 && mediaServiceStuck)
+                mediaServiceStuck = false
             if (position > 0 && startWatchdog.running) {
                 startWatchdog.stop()
                 // The retry worked: replace "trying again..." with the

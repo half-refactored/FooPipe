@@ -24,6 +24,13 @@ These services see your IP address and what you request, as with any app or
 browser. Their own privacy policies apply. FooPipe doesn't sign in to them and
 sends no account data or cookies from other apps.
 
+**Subscriptions:** to find new videos, FooPipe asks each subscribed
+channel's service directly – YouTube's public channel feed
+(`youtube.com/feeds/videos.xml`), the PeerTube instance of the channel, or
+media.ccc.de's conference API. This happens when FooPipe starts (at most
+once an hour), when you open the Subscriptions page and when you tap ↻. The
+list of your subscriptions stays on the device; no account is used.
+
 Thumbnails are loaded from the services' image servers. Downloaded files
 are fetched from the same servers that would stream them.
 
@@ -35,6 +42,7 @@ Saved in FooPipe's own app folder
 - settings
 - watch history (can be switched off in *Settings*)
 - playlists and the library
+- subscriptions and their latest videos
 - downloaded files
 - a cache for yt-dlp and Deno (`~/.cache/foopipe.half-refactored/`)
 

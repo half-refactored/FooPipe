@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(FooPipe VERSION 0.1.31 LANGUAGES CXX)
+project(FooPipe VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,6 +14,7 @@ find_package(Threads REQUIRED)
 add_library(foopipe_core STATIC
     core/networking/HttpClient.cpp
     core/networking/MirrorResolver.cpp
+    core/subscriptions/SubscriptionFeeds.cpp
     core/extraction/ParsingUtils.cpp
     core/extraction/ServiceRegistry.cpp
     core/extraction/YtDlpRunner.cpp
@@ -97,6 +98,26 @@ target_link_libraries(mirror_resolver_tests PRIVATE
     Qt5::Core
     Qt5::Network
     Qt5::Test
+)
+
+add_executable(subscription_feeds_tests
+    tests/unit/test_subscription_feeds.cpp
+)
+
+target_include_directories(subscription_feeds_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}
+)
+
+target_link_libraries(subscription_feeds_tests PRIVATE
+    foopipe_core
+    Qt5::Core
+    Qt5::Network
+    Qt5::Sql
+    Qt5::Test
+)
+
+target_compile_definitions(subscription_feeds_tests PRIVATE
+    FooPipe_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
 )
 
 add_executable(stream_selection_tests
@@ -278,6 +299,7 @@ add_test(NAME bandcamp_tests COMMAND bandcamp_tests)
 add_test(NAME mediaccc_tests COMMAND mediaccc_tests)
 add_test(NAME stream_selection_tests COMMAND stream_selection_tests)
 add_test(NAME mirror_resolver_tests COMMAND mirror_resolver_tests)
+add_test(NAME subscription_feeds_tests COMMAND subscription_feeds_tests)
 add_test(NAME playback_download_tests COMMAND playback_download_tests)
 add_test(NAME database_tests COMMAND database_tests)
 add_test(NAME youtube_tests COMMAND youtube_tests)

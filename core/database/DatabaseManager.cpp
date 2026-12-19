@@ -144,18 +144,136 @@ QStringList DatabaseManager::searchHistory() const
     return results;
 }
 
-bool DatabaseManager::addSubscription(const QString& serviceId, const QString& channelId, const QString& name)
+bool DatabaseManager::addSubscription(const QString& serviceId, const QString& channelId, const QString& name,
+                                      const QString& channelUrl, const QString& thumbnailUrl)
 {
     if (!isOpen() || serviceId.isEmpty() || channelId.isEmpty()) {
         return false;
     }
 
     QSqlQuery query(m_database);
-    query.prepare(QStringLiteral("INSERT INTO subscriptions(service_id, channel_id, name) VALUES(:service_id, :channel_id, :name) ON CONFLICT(service_id, channel_id) DO UPDATE SET name = excluded.name"));
+    query.prepare(QStringLiteral(
+        "INSERT INTO subscriptions(service_id, channel_id, name, channel_url, thumbnail_url, added_at) "
+        "VALUES(:service_id, :channel_id, :name, :channel_url, :thumbnail_url, :added_at) "
+        "ON CONFLICT(service_id, channel_id) DO UPDATE SET name = excluded.name, "
+        "channel_url = COALESCE(NULLIF(excluded.channel_url, ''), channel_url), "
+        "thumbnail_url = COALESCE(NULLIF(excluded.thumbnail_url, ''), thumbnail_url)"));
     query.bindValue(QStringLiteral(":service_id"), serviceId);
     query.bindValue(QStringLiteral(":channel_id"), channelId);
     query.bindValue(QStringLiteral(":name"), name);
+    query.bindValue(QStringLiteral(":channel_url"), channelUrl);
+    query.bindValue(QStringLiteral(":thumbnail_url"), thumbnailUrl);
+    query.bindValue(QStringLiteral(":added_at"), QDateTime::currentSecsSinceEpoch());
     return query.exec();
+}
+
+bool DatabaseManager::isSubscribed(const QString& serviceId, const QString& channelId) const
+{
+    if (!isOpen() || channelId.isEmpty()) {
+        return false;
+    }
+    QSqlQuery query(m_database);
+    query.prepare(QStringLiteral("SELECT 1 FROM subscriptions WHERE service_id = :service_id AND channel_id = :channel_id"));
+    query.bindValue(QStringLiteral(":service_id"), serviceId);
+    query.bindValue(QStringLiteral(":channel_id"), channelId);
+    return query.exec() && query.next();
+}
+
+bool DatabaseManager::setSubscriptionChecked(const QString& serviceId, const QString& channelId,
+                                             qint64 checkedAt, const QString& error)
+{
+    if (!isOpen()) {
+        return false;
+    }
+    QSqlQuery query(m_database);
+    query.prepare(QStringLiteral("UPDATE subscriptions SET last_checked_at = :checked, last_error = :error "
+                                 "WHERE service_id = :service_id AND channel_id = :channel_id"));
+    query.bindValue(QStringLiteral(":checked"), checkedAt);
+    query.bindValue(QStringLiteral(":error"), error);
+    query.bindValue(QStringLiteral(":service_id"), serviceId);
+    query.bindValue(QStringLiteral(":channel_id"), channelId);
+    return query.exec();
+}
+
+bool DatabaseManager::storeSubscriptionItems(const QString& serviceId, const QString& channelId,
+                                             const QVariantList& items, int keep)
+{
+    if (!isOpen()) {
+        return false;
+    }
+    m_database.transaction();
+    QSqlQuery query(m_database);
+    query.prepare(QStringLiteral(
+        "INSERT INTO subscription_items(service_id, channel_id, media_id, title, author, url, thumbnail_url, "
+        "duration_seconds, published_at) VALUES(:service_id, :channel_id, :media_id, :title, :author, :url, "
+        ":thumbnail_url, :duration, :published) ON CONFLICT(service_id, media_id) DO UPDATE SET "
+        "title = excluded.title, author = excluded.author, url = excluded.url, "
+        "thumbnail_url = excluded.thumbnail_url, duration_seconds = excluded.duration_seconds, "
+        "published_at = CASE WHEN excluded.published_at > 0 THEN excluded.published_at ELSE published_at END"));
+    for (const QVariant& value : items) {
+        const QVariantMap item = value.toMap();
+        query.bindValue(QStringLiteral(":service_id"), serviceId);
+        query.bindValue(QStringLiteral(":channel_id"), channelId);
+        query.bindValue(QStringLiteral(":media_id"), item.value(QStringLiteral("mediaId")).toString());
+        query.bindValue(QStringLiteral(":title"), item.value(QStringLiteral("title")).toString());
+        query.bindValue(QStringLiteral(":author"), item.value(QStringLiteral("author")).toString());
+        query.bindValue(QStringLiteral(":url"), item.value(QStringLiteral("url")).toString());
+        query.bindValue(QStringLiteral(":thumbnail_url"), item.value(QStringLiteral("thumbnailUrl")).toString());
+        query.bindValue(QStringLiteral(":duration"), item.value(QStringLiteral("durationSeconds")).toInt());
+        query.bindValue(QStringLiteral(":published"), item.value(QStringLiteral("publishedAt")).toLongLong());
+        if (!query.exec()) {
+            m_database.rollback();
+            return false;
+        }
+    }
+    QSqlQuery trim(m_database);
+    trim.prepare(QStringLiteral(
+        "DELETE FROM subscription_items WHERE service_id = :service_id AND channel_id = :channel_id "
+        "AND id NOT IN (SELECT id FROM subscription_items WHERE service_id = :service_id2 "
+        "AND channel_id = :channel_id2 ORDER BY published_at DESC, id DESC LIMIT :keep)"));
+    trim.bindValue(QStringLiteral(":service_id"), serviceId);
+    trim.bindValue(QStringLiteral(":channel_id"), channelId);
+    trim.bindValue(QStringLiteral(":service_id2"), serviceId);
+    trim.bindValue(QStringLiteral(":channel_id2"), channelId);
+    trim.bindValue(QStringLiteral(":keep"), keep);
+    trim.exec();
+    return m_database.commit();
+}
+
+QVariantList DatabaseManager::subscriptionItems(int limit) const
+{
+    QVariantList items;
+    if (!isOpen()) {
+        return items;
+    }
+    QSqlQuery query(m_database);
+    query.prepare(QStringLiteral(
+        "SELECT i.service_id, i.channel_id, i.media_id, i.title, i.author, i.url, i.thumbnail_url, "
+        "i.duration_seconds, i.published_at, s.name, COALESCE(s.added_at, 0) "
+        "FROM subscription_items i JOIN subscriptions s "
+        "ON s.service_id = i.service_id AND s.channel_id = i.channel_id "
+        "ORDER BY i.published_at DESC, i.id DESC LIMIT :limit"));
+    query.bindValue(QStringLiteral(":limit"), limit);
+    if (!query.exec()) {
+        return items;
+    }
+    while (query.next()) {
+        QVariantMap item;
+        item.insert(QStringLiteral("serviceId"), query.value(0).toString());
+        item.insert(QStringLiteral("channelId"), query.value(1).toString());
+        item.insert(QStringLiteral("id"), query.value(2).toString());
+        item.insert(QStringLiteral("title"), query.value(3).toString());
+        item.insert(QStringLiteral("author"), query.value(4).toString());
+        item.insert(QStringLiteral("url"), query.value(5).toString());
+        item.insert(QStringLiteral("thumbnailUrl"), query.value(6).toString());
+        item.insert(QStringLiteral("durationSeconds"), query.value(7).toInt());
+        item.insert(QStringLiteral("publishedAt"), query.value(8).toLongLong());
+        item.insert(QStringLiteral("channelName"), query.value(9).toString());
+        item.insert(QStringLiteral("subscribedAt"), query.value(10).toLongLong());
+        item.insert(QStringLiteral("type"), QStringLiteral("video"));
+        items.append(item);
+    }
+    return items;
 }
 
 QVariantList DatabaseManager::subscriptions() const
@@ -166,7 +284,10 @@ QVariantList DatabaseManager::subscriptions() const
     }
 
     QSqlQuery query(m_database);
-    if (!query.exec(QStringLiteral("SELECT service_id, channel_id, name FROM subscriptions ORDER BY name ASC"))) {
+    if (!query.exec(QStringLiteral(
+            "SELECT service_id, channel_id, name, COALESCE(channel_url, ''), COALESCE(thumbnail_url, ''), "
+            "COALESCE(added_at, 0), COALESCE(last_checked_at, 0), COALESCE(last_error, '') "
+            "FROM subscriptions ORDER BY name COLLATE NOCASE ASC"))) {
         return items;
     }
     while (query.next()) {
@@ -174,6 +295,11 @@ QVariantList DatabaseManager::subscriptions() const
         item.insert(QStringLiteral("serviceId"), query.value(0).toString());
         item.insert(QStringLiteral("channelId"), query.value(1).toString());
         item.insert(QStringLiteral("name"), query.value(2).toString());
+        item.insert(QStringLiteral("channelUrl"), query.value(3).toString());
+        item.insert(QStringLiteral("thumbnailUrl"), query.value(4).toString());
+        item.insert(QStringLiteral("addedAt"), query.value(5).toLongLong());
+        item.insert(QStringLiteral("lastCheckedAt"), query.value(6).toLongLong());
+        item.insert(QStringLiteral("lastError"), query.value(7).toString());
         items.append(item);
     }
     return items;
@@ -188,7 +314,15 @@ bool DatabaseManager::removeSubscription(const QString& serviceId, const QString
     query.prepare(QStringLiteral("DELETE FROM subscriptions WHERE service_id = :service_id AND channel_id = :channel_id"));
     query.bindValue(QStringLiteral(":service_id"), serviceId);
     query.bindValue(QStringLiteral(":channel_id"), channelId);
-    return query.exec();
+    if (!query.exec()) {
+        return false;
+    }
+    QSqlQuery items(m_database);
+    items.prepare(QStringLiteral("DELETE FROM subscription_items WHERE service_id = :service_id AND channel_id = :channel_id"));
+    items.bindValue(QStringLiteral(":service_id"), serviceId);
+    items.bindValue(QStringLiteral(":channel_id"), channelId);
+    items.exec();
+    return true;
 }
 
 bool DatabaseManager::createPlaylist(const QString& name)
@@ -548,5 +682,31 @@ bool DatabaseManager::ensureSchema() const
             return false;
         }
     }
-    return true;
+
+    // Subscriptions (0.2.0, docs/SUBSCRIPTIONS.md): channel details, refresh
+    // state and the channels' latest videos.
+    QStringList subscriptionColumns;
+    if (query.exec(QStringLiteral("PRAGMA table_info(subscriptions)"))) {
+        while (query.next()) {
+            subscriptionColumns.append(query.value(1).toString());
+        }
+    }
+    const QList<QPair<QString, QString>> addedSubscriptionColumns = {
+        {QStringLiteral("channel_url"), QStringLiteral("TEXT")},
+        {QStringLiteral("thumbnail_url"), QStringLiteral("TEXT")},
+        {QStringLiteral("added_at"), QStringLiteral("INTEGER NOT NULL DEFAULT 0")},
+        {QStringLiteral("last_checked_at"), QStringLiteral("INTEGER NOT NULL DEFAULT 0")},
+        {QStringLiteral("last_error"), QStringLiteral("TEXT")},
+    };
+    for (const auto& column : addedSubscriptionColumns) {
+        if (!subscriptionColumns.contains(column.first)
+            && !query.exec(QStringLiteral("ALTER TABLE subscriptions ADD COLUMN %1 %2").arg(column.first, column.second))) {
+            return false;
+        }
+    }
+    return query.exec(QStringLiteral(
+        "CREATE TABLE IF NOT EXISTS subscription_items (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "service_id TEXT NOT NULL, channel_id TEXT NOT NULL, media_id TEXT NOT NULL, title TEXT NOT NULL, "
+        "author TEXT, url TEXT, thumbnail_url TEXT, duration_seconds INTEGER NOT NULL DEFAULT 0, "
+        "published_at INTEGER NOT NULL DEFAULT 0, UNIQUE(service_id, media_id))"));
 }

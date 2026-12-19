@@ -137,6 +137,18 @@ bool PeerTubeService::parseSearch(const QByteArray& payload, QList<SearchResult>
             instanceUrl.setFragment(QString());
             result.thumbnailUrl = instanceUrl.resolved(result.thumbnailUrl);
         }
+        // Subscriptions: the channel as "name@host", like PeerTube's API.
+        const QJsonObject channel = object.value(QStringLiteral("channel")).toObject();
+        const QString channelName = channel.value(QStringLiteral("name")).toString();
+        const QString channelHost = channel.value(QStringLiteral("host")).toString();
+        if (!channelName.isEmpty() && !channelHost.isEmpty()) {
+            result.channelId = channelName + QLatin1Char('@') + channelHost;
+            result.channelName = channel.value(QStringLiteral("displayName")).toString();
+            if (result.channelName.isEmpty()) {
+                result.channelName = channelName;
+            }
+            result.channelUrl = channel.value(QStringLiteral("url")).toString();
+        }
         results.append(result);
     }
 
