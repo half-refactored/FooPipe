@@ -8,8 +8,11 @@ ApplicationWindow {
     id: root
     width: 1100
     height: 720
-    minimumWidth: 320
-    minimumHeight: 480
+    minimumWidth: 280
+    // Phones in landscape offer ~320 px of height; a larger minimum made
+    // Lomiri enlarge the window past the screen (tablet layout, bottom bar
+    // off screen).
+    minimumHeight: 240
     visible: true
     title: foopipeApp.appName + " " + foopipeApp.version
     color: pageBackground
