@@ -321,7 +321,7 @@ don't do anything yet.
 | SoundCloud download not possible | Many SoundCloud tracks are only offered as streaming playlists, which can't be saved as a file. |
 
 To find out which version you have, look at the name in the app drawer
-(for example *FooPipe 0.1.31*) or open Settings.
+(for example *FooPipe 0.2.0*) or open Settings.
 
 To report a problem, open an issue on the project's GitHub page. Say which
 phone and FooPipe version you use and what you tapped before it went wrong.
