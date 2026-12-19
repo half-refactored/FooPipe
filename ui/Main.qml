@@ -233,14 +233,15 @@ ApplicationWindow {
     }
 
     function playNextAutomatically() {
+        const stayHere = activeView !== 6
         if (queueActive) {
-            playQueueAt(playQueueIndex + 1)
+            playQueueAt(playQueueIndex + 1, stayHere)
             return
         }
         const next = upNext()
         if (next) {
             selectedResult = next
-            playSelected()
+            playSelected(false, stayHere)
         }
     }
 
@@ -278,7 +279,9 @@ ApplicationWindow {
         return result && result.serviceId ? result.serviceId : selectedService
     }
 
-    function playSelected(keepQueue) {
+    // stayHere: autoplay while another page is open keeps that page (the
+    // mini player shows what plays) instead of pulling the player up.
+    function playSelected(keepQueue, stayHere) {
         if (!selectedResult)
             return
         videoFailed = false
@@ -293,7 +296,8 @@ ApplicationWindow {
         loadedMediaId = selectedResult.id
         loadedTitle = selectedResult.title || ""
         loadedResult = selectedResult
-        activeView = 6
+        if (!stayHere)
+            activeView = 6
         foopipeApp.playMediaAsync(mediaService(selectedResult), selectedResult.id, selectedResult.url)
     }
 
@@ -320,12 +324,12 @@ ApplicationWindow {
         playQueueAt(startIndex || 0)
     }
 
-    function playQueueAt(index) {
+    function playQueueAt(index, stayHere) {
         if (index < 0 || index >= playQueue.length)
             return
         playQueueIndex = index
         selectedResult = playQueue[index]
-        playSelected(true)
+        playSelected(true, stayHere)
     }
 
     // Keep the queue in step when the playing playlist is edited.
@@ -1773,7 +1777,7 @@ ApplicationWindow {
                             rightMargin: pageMargin - space1
                             topMargin: space2
                             // Room for the bottom sheet.
-                            bottomMargin: selectedResult !== null && !useSidePanel ? selectionSheet.height + space4 : space3
+                            bottomMargin: selectionSheet.visible ? selectionSheet.height + space4 : space3
                             clip: true
                             model: foopipeApp.feedResults
                             readonly property bool cards: layoutMode === "tabletPortrait" || layoutMode === "tabletLandscape" || isDesktopLayout
@@ -1875,7 +1879,10 @@ ApplicationWindow {
                     // landscape: the right half, so the list stays visible.
                     Rectangle {
                         id: selectionSheet
+                        // Hidden when the selection is what plays: the mini
+                        // player below shows it already.
                         visible: selectedResult !== null && !useSidePanel
+                            && !(selectedIsLoaded && miniPlayer.visible)
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: space2
                         width: layoutMode === "phoneLandscape" ? Math.min(420, parent.width * 0.55)
