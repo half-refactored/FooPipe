@@ -30,14 +30,19 @@ ApplicationWindow {
     readonly property string layoutClass: isCompact ? "compact" : (isExpanded ? "expanded" : "medium")
 
     // The four layouts of docs/UI_DESIGN.md, from width and height.
+    // "desktop" (monitors, >= 1440 px wide) extends tablet landscape;
+    // notebooks (1024-1439) use tablet landscape.
     readonly property string layoutMode: width < 520 ? "phonePortrait"
         : (height < 480 ? "phoneLandscape"
-        : (width >= 1024 ? "tabletLandscape" : "tabletPortrait"))
-    // Landscape: navigation rail on the left instead of the bottom bar.
-    readonly property bool useRail: layoutMode === "phoneLandscape" || layoutMode === "tabletLandscape"
+        : (width >= 1440 ? "desktop"
+        : (width >= 1024 ? "tabletLandscape" : "tabletPortrait")))
+    readonly property bool isDesktopLayout: layoutMode === "desktop"
+    // Landscape: navigation rail on the left instead of the bottom bar;
+    // on monitors a wider rail with labels next to the icons.
+    readonly property bool useRail: layoutMode === "phoneLandscape" || layoutMode === "tabletLandscape" || isDesktopLayout
+    readonly property bool useSidePanel: layoutMode === "tabletLandscape" || isDesktopLayout
     onLayoutModeChanged: console.log("FooPipe layout:", layoutMode, width + "x" + height,
-                                      "screen", Screen.width + "x" + Screen.height, "orientation", Screen.orientation)
-    readonly property bool useSidePanel: layoutMode === "tabletLandscape"
+                                      "screen", Screen.width + "x" + Screen.height, "dpr", Screen.devicePixelRatio)
     readonly property bool playerSideBySide: !playerFullScreen && useRail
 
     // Design tokens.
@@ -50,9 +55,10 @@ ApplicationWindow {
     readonly property int radiusSheet: 20
     // Player controls; a little smaller on a phone on its side.
     readonly property int controlSize: layoutMode === "phoneLandscape" ? 40 : 44
-    readonly property int pageMargin: layoutMode === "phonePortrait" || layoutMode === "phoneLandscape" ? 12 : 24
-    // Lists and settings never grow wider than 960 px.
-    readonly property int contentWidth: Math.min(960, root.width
+    readonly property int pageMargin: layoutMode === "phonePortrait" || layoutMode === "phoneLandscape" ? 12
+        : (isDesktopLayout ? 32 : 24)
+    // Lists and settings never grow wider than 960 px (1200 on monitors).
+    readonly property int contentWidth: Math.min(isDesktopLayout ? 1200 : 960, root.width
         - (useRail && !playerFullScreen ? navigationRail.width : 0) - 2 * pageMargin)
 
     readonly property var navigationItems: [
@@ -1419,7 +1425,7 @@ ApplicationWindow {
             id: navigationRail
             visible: useRail && !playerFullScreen
             Layout.fillHeight: true
-            Layout.preferredWidth: layoutMode === "phoneLandscape" ? 68 : 84
+            Layout.preferredWidth: isDesktopLayout ? 220 : (layoutMode === "phoneLandscape" ? 68 : 84)
             color: surfaceBackground
 
             Rectangle {
@@ -1435,8 +1441,53 @@ ApplicationWindow {
                 anchors.bottomMargin: space2
                 spacing: layoutMode === "phoneLandscape" ? 0 : space1
 
+                // Monitors: app name above the entries.
+                Text {
+                    visible: isDesktopLayout
+                    Layout.leftMargin: space5
+                    Layout.topMargin: space2
+                    Layout.bottomMargin: space3
+                    text: foopipeApp.appName
+                    color: primaryText
+                    font.pixelSize: 22
+                    font.bold: true
+                }
                 Repeater {
-                    model: navigationItems
+                    model: isDesktopLayout ? navigationItems : []
+                    delegate: ItemDelegate {
+                        id: wideNavItem
+                        Layout.fillWidth: true
+                        Layout.leftMargin: space3
+                        Layout.rightMargin: space3
+                        Layout.preferredHeight: 48
+                        onClicked: activeView = modelData.view
+                        contentItem: RowLayout {
+                            spacing: space3
+                            Text {
+                                Layout.preferredWidth: 24
+                                Layout.leftMargin: space3
+                                horizontalAlignment: Text.AlignHCenter
+                                text: modelData.icon
+                                font.pixelSize: 18
+                                color: activeView === modelData.view ? serviceAccent : secondaryText
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: modelData.label
+                                font.pixelSize: 15
+                                font.bold: activeView === modelData.view
+                                color: activeView === modelData.view ? serviceAccent : primaryText
+                            }
+                        }
+                        background: Rectangle {
+                            radius: 24
+                            color: activeView === modelData.view ? serviceAccentSoft
+                                : (wideNavItem.hovered ? panelBackground : "transparent")
+                        }
+                    }
+                }
+                Repeater {
+                    model: isDesktopLayout ? [] : navigationItems
                     delegate: ItemDelegate {
                         Layout.fillWidth: true
                         Layout.preferredHeight: layoutMode === "phoneLandscape" ? 52 : 64
@@ -1553,6 +1604,7 @@ ApplicationWindow {
                 TextField {
                     id: searchInput
                     Layout.fillWidth: true
+                    Layout.maximumWidth: isDesktopLayout ? 760 : -1
                     Layout.preferredHeight: 40
                     placeholderText: "Search " + serviceDisplayName(selectedService)
                     placeholderTextColor: secondaryText
@@ -1642,6 +1694,12 @@ ApplicationWindow {
                     }
                 }
 
+                // Monitors: keep the search field at a readable width.
+                Item {
+                    visible: isDesktopLayout
+                    Layout.fillWidth: true
+                }
+
                 IconButton {
                     id: settingsButton
                     visible: !useRail
@@ -1718,10 +1776,10 @@ ApplicationWindow {
                             bottomMargin: selectedResult !== null && !useSidePanel ? selectionSheet.height + space4 : space3
                             clip: true
                             model: foopipeApp.feedResults
-                            readonly property bool cards: layoutMode === "tabletPortrait" || layoutMode === "tabletLandscape"
+                            readonly property bool cards: layoutMode === "tabletPortrait" || layoutMode === "tabletLandscape" || isDesktopLayout
                             // Cards at least ~300 px wide; rows: two columns on a phone on its side.
                             readonly property int columns: cards
-                                ? Math.max(2, Math.floor((width - leftMargin - rightMargin) / 300))
+                                ? Math.min(6, Math.max(2, Math.floor((width - leftMargin - rightMargin) / (isDesktopLayout ? 340 : 300))))
                                 : (layoutMode === "phoneLandscape" ? 2 : 1)
                             cellWidth: Math.floor((width - leftMargin - rightMargin) / columns)
                             cellHeight: cards ? Math.round((cellWidth - 2 * space2) * 9 / 16) + 76 + 2 * space2 : 88
@@ -1773,7 +1831,7 @@ ApplicationWindow {
                         Rectangle {
                             visible: useSidePanel && selectedResult !== null
                             Layout.fillHeight: true
-                            Layout.preferredWidth: Math.min(380, root.width * 0.32)
+                            Layout.preferredWidth: isDesktopLayout ? 440 : Math.min(380, root.width * 0.32)
                             color: surfaceBackground
                             Rectangle { width: 1; height: parent.height; color: outlineColor }
                             Flickable {
@@ -1828,6 +1886,12 @@ ApplicationWindow {
                         color: surfaceBackground
                         border.width: 1
                         border.color: outlineColor
+
+                        // Taps on the sheet's empty parts must not reach the
+                        // list below it.
+                        MouseArea {
+                            anchors.fill: parent
+                        }
 
                         // Soft shadow line above the sheet.
                         Rectangle {
@@ -2204,7 +2268,7 @@ ApplicationWindow {
                         GridLayout {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            columns: layoutMode === "tabletLandscape" ? 2 : 1
+                            columns: layoutMode === "tabletLandscape" || isDesktopLayout ? 2 : 1
                             columnSpacing: space5
                             rowSpacing: space2
 
@@ -2347,7 +2411,7 @@ ApplicationWindow {
 
                             GridLayout {
                                 Layout.fillWidth: true
-                                columns: layoutMode === "tabletLandscape" ? 2 : 1
+                                columns: layoutMode === "tabletLandscape" || isDesktopLayout ? 2 : 1
                                 columnSpacing: space3
                                 rowSpacing: space3
 
@@ -2388,6 +2452,22 @@ ApplicationWindow {
 
                                 SettingsGroup {
                                     title: "Appearance"
+                                    // Desktop monitors only; Ubuntu Touch scales by itself.
+                                    Text {
+                                        visible: Qt.platform.pluginName !== "ubuntumirclient"
+                                        text: "Interface size"
+                                        color: secondaryText
+                                    }
+                                    SettingCombo {
+                                        visible: Qt.platform.pluginName !== "ubuntumirclient"
+                                        readonly property var values: ["100", "125", "150", "175", "200"]
+                                        model: ["Automatic (system scaling)", "125 %", "150 %", "175 %", "200 %"]
+                                        Component.onCompleted: currentIndex = Math.max(0, values.indexOf(foopipeApp.getSetting("uiScale", "100").toString()))
+                                        onActivated: {
+                                            setPreference("uiScale", values[currentIndex])
+                                            showToast("Interface size applies after restarting " + foopipeApp.appName)
+                                        }
+                                    }
                                     Repeater {
                                         model: ["Light", "Dark", "True Black"]
                                         delegate: RadioButton {
@@ -2461,7 +2541,7 @@ ApplicationWindow {
                     id: videoBox
                     Layout.fillWidth: true
                     Layout.fillHeight: playerFullScreen || playerSideBySide
-                    Layout.preferredWidth: playerSideBySide ? (layoutMode === "phoneLandscape" ? 50 : 64) : -1
+                    Layout.preferredWidth: playerSideBySide ? (layoutMode === "phoneLandscape" ? 50 : (isDesktopLayout ? 70 : 64)) : -1
                     Layout.preferredHeight: playerFullScreen || playerSideBySide ? -1
                         : Math.min(width * 9 / 16, root.height * 0.45)
                     color: "#000000"
@@ -2680,7 +2760,8 @@ ApplicationWindow {
                     visible: !playerFullScreen
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.preferredWidth: playerSideBySide ? (layoutMode === "phoneLandscape" ? 50 : 36) : -1
+                    Layout.preferredWidth: playerSideBySide ? (layoutMode === "phoneLandscape" ? 50 : (isDesktopLayout ? 30 : 36)) : -1
+                    Layout.maximumWidth: isDesktopLayout ? 520 : -1
                     contentHeight: playerColumn.implicitHeight + 2 * space3
                     clip: true
 
@@ -2777,7 +2858,7 @@ ApplicationWindow {
                             IconButton {
                                 size: controlSize
                                 visible: queueActive
-                                glyph: "⏮"
+                                glyph: "\u00ab"
                                 enabled: playQueueIndex > 0
                                 onClicked: playQueueAt(playQueueIndex - 1)
                             }
@@ -2804,7 +2885,7 @@ ApplicationWindow {
                             }
                             IconButton {
                                 size: controlSize
-                                glyph: "⏭"
+                                glyph: "\u00bb"
                                 enabled: upNext() !== null
                                 onClicked: playNextAutomatically()
                             }

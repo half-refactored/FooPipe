@@ -1,3 +1,4 @@
+#include <QFile>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -25,11 +26,40 @@ void applyUbuntuTouchScaling()
         qputenv("QT_SCALE_FACTOR", QByteArray::number(gridUnit / 8.0));
     }
 }
+
+// Desktop monitors: follow the system's display scaling (e.g. 200 % on a
+// UHD screen), and apply the "Interface size" setting on top. The setting
+// lives in a small file because the database isn't open yet here.
+void applyDesktopScaling()
+{
+    if (qEnvironmentVariableIsSet("GRID_UNIT_PX")) {
+        return; // Ubuntu Touch, see above
+    }
+    QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+    QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
+    if (qEnvironmentVariableIsSet("QT_SCALE_FACTOR")) {
+        return;
+    }
+    QString config = qEnvironmentVariable("XDG_CONFIG_HOME");
+    if (config.isEmpty()) {
+        config = qEnvironmentVariable("HOME") + QStringLiteral("/.config");
+    }
+    QFile file(config + QStringLiteral("/foopipe.half-refactored/ui-scale"));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return;
+    }
+    bool ok = false;
+    const double percent = QString::fromUtf8(file.readAll()).trimmed().toDouble(&ok);
+    if (ok && percent >= 50.0 && percent <= 400.0 && percent != 100.0) {
+        qputenv("QT_SCALE_FACTOR", QByteArray::number(percent / 100.0));
+    }
+}
 }
 
 int main(int argc, char* argv[])
 {
     applyUbuntuTouchScaling();
+    applyDesktopScaling();
     QGuiApplication app(argc, argv);
 
     // The UI draws its own backgrounds and sizes; Ubuntu Touch forces the Suru

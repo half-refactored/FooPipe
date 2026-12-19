@@ -156,6 +156,15 @@ bool FooPipeApplication::setSetting(const QString& key, const QVariant& value)
     if (!m_database.isOpen()) {
         return false;
     }
+    if (key == QStringLiteral("uiScale")) {
+        // main.cpp needs it before the app (and the database) exists.
+        const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+        QDir().mkpath(dir);
+        QFile file(dir + QStringLiteral("/ui-scale"));
+        if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            file.write(value.toString().toUtf8());
+        }
+    }
     return m_database.setSetting(key, value);
 }
 
