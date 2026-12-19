@@ -5,7 +5,7 @@
   "framework": "ubuntu-touch-24.04-1.x",
   "maintainer": "half-refactored <368260538+half-refactored@users.noreply.github.com>",
   "title": "FooPipe",
-  "version": "0.1.31",
+  "version": "0.2.0",
   "hooks": {
     "foopipe": {
       "apparmor": "foopipe.apparmor",

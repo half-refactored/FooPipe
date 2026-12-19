@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 – new design, monitors, subscriptions
 
 - **New design for every screen size** (docs/UI_DESIGN.md): phone upright,
   phone on its side (navigation rail, video left and controls right),
@@ -24,6 +24,8 @@
   probably stopped and that a restart helps, instead of blaming the video.
   (Seen on a Pixel 3a XL after PulseAudio crashed: media-hub kept using the
   dead instance and no app could play anything.)
+- Tested on the Pixel 3a XL, OnePlus Nord N100 and Lenovo Tab M10, each in
+  portrait and landscape, and in desktop previews from notebook to UHD.
 
 ## 0.1.31 – ready for the OpenStore
 
