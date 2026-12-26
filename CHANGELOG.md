@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **Resume where you left off:** a half-watched video continues at its
+  saved position, from the Library or the feed (#10).
+- Download dialog: **Download** is only active once formats are loaded and
+  a downloadable one exists; the previous video's formats are no longer
+  offered (#50).
+- Playlist dialog: the name field is at the top and the dialog moves up
+  while typing, so the keyboard can't cover **Create**; Enter creates (#44).
+- Changing the service clears the old results right away instead of
+  drawing "Loading…" over them (#46).
+- YouTube Music is hidden until it has a live feed (#12).
+- Settings only show what works: Background playback, the download-quality
+  box, *Confirm downloads on mobile data* and *Service at start* are gone
+  (#8).
+- CI loads the UI offscreen and fails on QML errors; actions moved off
+  Node 20 (#14).
+
 ## 0.2.0 – new design, monitors, subscriptions
 
 - **New design for every screen size** (docs/UI_DESIGN.md): phone upright,
