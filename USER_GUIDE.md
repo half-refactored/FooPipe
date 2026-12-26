@@ -5,7 +5,7 @@ YouTube, SoundCloud, PeerTube, Bandcamp and media.ccc.de on your Ubuntu
 Touch phone. It needs no Google account, shows no ads and keeps everything
 it remembers (history, playlists, downloads) on your phone.
 
-This guide was written for FooPipe 0.2.0 on a Pixel 3a XL with Ubuntu Touch
+This guide was written for FooPipe 0.2.1 on a Pixel 3a XL with Ubuntu Touch
 24.04. FooPipe adapts to the screen:
 
 - **Phone upright:** list of results, navigation at the bottom.
@@ -277,22 +277,22 @@ Open the settings with the **⚙** button at the top right (in landscape:
 | Setting | What it does |
 |---|---|
 | **Appearance** | Light, Dark or True Black (saves battery on OLED screens such as the Pixel 3a XL's). On a computer also **Interface size** (125–200 %), applied after a restart. |
-| **Content → default service** | Which service is selected when FooPipe starts. |
 | **Autoplay next item** | Same as the **Autoplay** switch in the player. |
+| **Video quality** | Best available, up to 1080p/720p/480p, or lowest (data saver), for videos offered in several sizes such as media.ccc talks. YouTube offers phones one mixed stream (360p). |
+| **Audio only (no video)** | Plays only the sound – saves data, and helps on devices that can't play video. |
 | **Save watch history** | Turn off to stop recording what you watch. |
 | **Save search history** | Turn off to stop recording what you search. |
 
-**Background playback**, the download quality choice (*Best available*,
-*Audio only*, …) and **Confirm downloads on mobile data** are remembered but
-don't do anything yet.
+FooPipe starts with the service you used last. The format of a download is
+chosen in the download dialog.
 
 ---
 
 ## 8. Good to know
 
-- **Video quality is 360p.** Ubuntu Touch's video player can only play
-  YouTube videos that have sound and picture in one stream, and YouTube only
-  offers that at 360p.
+- **YouTube plays at 360p.** Ubuntu Touch's video player can only play
+  videos that have sound and picture in one stream, and YouTube only offers
+  that at 360p. media.ccc.de and PeerTube play in HD (see *Video quality*).
 - **Starting a video takes 15–20 seconds** on a Pixel 3a XL. Seeking and
   pausing are instant once it plays.
 - **No speed control.** Ubuntu Touch's player only plays at normal speed.
@@ -321,7 +321,7 @@ don't do anything yet.
 | SoundCloud download not possible | Many SoundCloud tracks are only offered as streaming playlists, which can't be saved as a file. |
 
 To find out which version you have, look at the name in the app drawer
-(for example *FooPipe 0.2.0*) or open Settings.
+(for example *FooPipe 0.2.1*) or open Settings.
 
 To report a problem, open an issue on the project's GitHub page. Say which
 phone and FooPipe version you use and what you tapped before it went wrong.

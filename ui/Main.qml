@@ -115,6 +115,9 @@ ApplicationWindow {
             return
 
         selectedResult = null
+        // The old results go away right away instead of staying under the
+        // "Loading" text (#46).
+        searchResults = []
         feedQuery = query
         feedPage = 1
         feedHasMore = false
@@ -301,6 +304,7 @@ ApplicationWindow {
             playContext = activeView === 2 ? "subscriptions" : "feed"
         selectedWatchMediaId = selectedResult.id
         watchServiceId = mediaService(selectedResult)
+        resumeAtMs = selectedResult.local ? 0 : savedPositionMs(watchServiceId, selectedResult.id)
         awaitingPlayback = true
         loadedMediaId = selectedResult.id
         loadedTitle = selectedResult.title || ""
@@ -388,6 +392,24 @@ ApplicationWindow {
         return parts.join("  \u00b7  ")
     }
 
+    // Resume where you left off (#10): the saved position of a half-watched
+    // video, in ms, or 0. Not for the first 15 s or the last 30 s.
+    property real resumeAtMs: 0
+    function savedPositionMs(serviceId, mediaId) {
+        const history = foopipeApp.watchHistory
+        for (let i = 0; i < history.length; ++i) {
+            const entry = history[i]
+            if (entry.mediaId !== mediaId || entry.serviceId !== serviceId)
+                continue
+            const position = entry.positionSeconds || 0
+            const duration = entry.durationSeconds || 0
+            if (position > 15 && (duration === 0 || position < duration - 30))
+                return position * 1000
+            return 0
+        }
+        return 0
+    }
+
     function playFromHistory(entry) {
         if (!entry || !entry.mediaId)
             return
@@ -420,6 +442,10 @@ ApplicationWindow {
             return
 
         downloadFileName.text = selectedResult.title.replace(/[\\/:*?"<>|]/g, "_")
+        // The previous video's formats must not be offered while the new
+        // ones load (#50).
+        downloadFormats = []
+        selectedFormatIndex = 0
         downloadDialog.open()
         foopipeApp.extractVideoAsync(mediaService(selectedResult), selectedResult.id, selectedResult.url)
     }
@@ -1040,6 +1066,9 @@ ApplicationWindow {
             activeView = previewOptions.view
         themeMode = foopipeApp.getSetting("theme", "light").toString()
         selectedService = foopipeApp.getSetting("activeService", "youtube").toString()
+        // Hidden until it has a live feed (#12).
+        if (selectedService === "youtube_music")
+            selectedService = "youtube"
         searchInput.text = defaultFeedQuery(selectedService)
         runSearch()
     }
@@ -1977,7 +2006,10 @@ ApplicationWindow {
                 }
 
                 Repeater {
-                    model: foopipeApp.serviceCatalog
+                    // YouTube Music has no live feed yet (#12).
+                    model: foopipeApp.serviceCatalog.filter(function(service) {
+                        return service.id !== "youtube_music"
+                    })
                     delegate: MenuItem {
                         text: modelData.name
                         enabled: modelData.supportsSearch
@@ -2031,7 +2063,7 @@ ApplicationWindow {
                             // Room for the bottom sheet.
                             bottomMargin: selectionSheet.visible ? selectionSheet.height + space4 : space3
                             clip: true
-                            model: foopipeApp.feedResults
+                            model: searchResults
                             readonly property bool cards: layoutMode === "tabletPortrait" || layoutMode === "tabletLandscape" || isDesktopLayout
                             // Cards at least ~300 px wide; rows: two columns on a phone on its side.
                             readonly property int columns: cards
@@ -2057,8 +2089,8 @@ ApplicationWindow {
 
                             footer: Item {
                                 width: GridView.view ? GridView.view.width - feedGrid.leftMargin - feedGrid.rightMargin : 0
-                                height: foopipeApp.feedResults.length > 0 ? 72 : 0
-                                visible: foopipeApp.feedResults.length > 0
+                                height: searchResults.length > 0 ? 72 : 0
+                                visible: searchResults.length > 0
                                 AccentButton {
                                     anchors.centerIn: parent
                                     width: Math.min(parent.width - 16, 360)
@@ -2774,11 +2806,6 @@ ApplicationWindow {
                                         checked: foopipeApp.getSetting("audioOnly", "false").toString() === "true"
                                         onToggled: setPreference("audioOnly", checked ? "true" : "false")
                                     }
-                                    SettingSwitch {
-                                        text: "Background playback"
-                                        checked: foopipeApp.getSetting("backgroundPlayback", "false").toString() === "true"
-                                        onToggled: setPreference("backgroundPlayback", checked ? "true" : "false")
-                                    }
                                 }
 
                                 SettingsGroup {
@@ -2812,26 +2839,10 @@ ApplicationWindow {
                                     }
                                 }
 
+                                // Only settings that change something (#8): the format
+                                // is chosen in the download dialog.
                                 SettingsGroup {
-                                    title: "Content"
-                                    Text { text: "Service at start"; color: secondaryText }
-                                    SettingCombo {
-                                        model: ["youtube", "soundcloud", "peertube", "bandcamp", "mediaccc"]
-                                        Component.onCompleted: currentIndex = Math.max(0, model.indexOf(foopipeApp.getSetting("defaultService", "youtube").toString()))
-                                        onActivated: setPreference("defaultService", currentText)
-                                    }
-                                }
-
-                                SettingsGroup {
-                                    title: "Downloads and privacy"
-                                    SettingCombo {
-                                        model: ["Best available", "Audio only", "High quality", "Data saver"]
-                                    }
-                                    SettingSwitch {
-                                        text: "Confirm downloads on mobile data"
-                                        checked: foopipeApp.getSetting("confirmMobileDownloads", "true").toString() === "true"
-                                        onToggled: setPreference("confirmMobileDownloads", checked ? "true" : "false")
-                                    }
+                                    title: "Privacy"
                                     SettingSwitch {
                                         text: "Save watch history"
                                         checked: foopipeApp.getSetting("saveWatchHistory", "true").toString() === "true"
@@ -3753,6 +3764,12 @@ ApplicationWindow {
             }
             if (position > 0 && mediaServiceStuck)
                 mediaServiceStuck = false
+            if (position > 0 && resumeAtMs > 0 && duration > 0) {
+                const target = resumeAtMs
+                resumeAtMs = 0
+                seekTo(target)
+                showToast("Continuing at " + formatPlaybackTime(target) + " \u2013 \u221210 to go back")
+            }
             if (position > 0 && startWatchdog.running) {
                 startWatchdog.stop()
                 // The retry worked: replace "trying again..." with the
@@ -3936,7 +3953,9 @@ ApplicationWindow {
     Dialog {
         id: playlistPickerDialog
         property var media: null
-        anchors.centerIn: parent
+        // Centred; while typing a name it moves up, above the keyboard.
+        x: (root.width - width) / 2
+        y: newPlaylistField.activeFocus ? 12 : (root.height - height) / 2
         width: Math.min(root.width - 24, 520)
         height: Math.min(root.height - 24, 480)
         modal: true
@@ -3964,6 +3983,34 @@ ApplicationWindow {
                 text: playlistPickerDialog.media ? playlistPickerDialog.media.title : ""
                 color: secondaryText
                 elide: Text.ElideRight
+            }
+            // At the top, so the on-screen keyboard can't cover it (#44);
+            // Enter creates the playlist like the button.
+            RowLayout {
+                Layout.fillWidth: true
+                TextField {
+                    id: newPlaylistField
+                    Layout.fillWidth: true
+                    placeholderText: "New playlist name"
+                    placeholderTextColor: secondaryText
+                    color: primaryText
+                    background: Rectangle {
+                        radius: 6
+                        color: surfaceBackground
+                        border.color: newPlaylistField.activeFocus ? serviceAccent : (isDarkTheme ? "#475569" : "#d7dfdb")
+                    }
+                    onAccepted: {
+                        if (text.trim().length > 0)
+                            playlistPickerDialog.addTo(-1, text.trim())
+                    }
+                }
+                AccentButton {
+                    glyph: "+"
+                    text: "Create"
+                    font.pixelSize: 14
+                    enabled: newPlaylistField.text.trim().length > 0
+                    onClicked: playlistPickerDialog.addTo(-1, newPlaylistField.text.trim())
+                }
             }
             ListView {
                 Layout.fillWidth: true
@@ -3999,30 +4046,8 @@ ApplicationWindow {
             Text {
                 Layout.fillWidth: true
                 visible: foopipeApp.playlists.length === 0
-                text: "No playlists yet. Create one:"
+                text: "No playlists yet. Create one above."
                 color: secondaryText
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                TextField {
-                    id: newPlaylistField
-                    Layout.fillWidth: true
-                    placeholderText: "New playlist name"
-                    placeholderTextColor: secondaryText
-                    color: primaryText
-                    background: Rectangle {
-                        radius: 6
-                        color: surfaceBackground
-                        border.color: newPlaylistField.activeFocus ? serviceAccent : (isDarkTheme ? "#475569" : "#d7dfdb")
-                    }
-                }
-                AccentButton {
-                    glyph: "+"
-                    text: "Create"
-                    font.pixelSize: 14
-                    enabled: newPlaylistField.text.trim().length > 0
-                    onClicked: playlistPickerDialog.addTo(-1, newPlaylistField.text.trim())
-                }
             }
         }
     }
@@ -4157,7 +4182,9 @@ ApplicationWindow {
             palette.highlight: serviceAccent
             Button {
                 text: "Download"
-                enabled: downloadFormats.length > 0
+                // Only with a format to download, and not while formats load.
+                enabled: downloadFormats.length > 0 && !foopipeApp.workInProgress
+                opacity: enabled ? 1.0 : 0.4
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
                 onClicked: {
                     const format = downloadFormats[selectedFormatIndex]

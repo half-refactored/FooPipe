@@ -1,6 +1,6 @@
 # Subscriptions: logic and UI
 
-Status: plan for 0.2.0. Today FooPipe has a `subscriptions` table and an
+Status: implemented in 0.2.0. Today FooPipe has a `subscriptions` table and an
 empty "Subscriptions" page, but no way to subscribe and nothing that loads
 new videos.
 
