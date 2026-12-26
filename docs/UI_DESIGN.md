@@ -1,6 +1,6 @@
 # FooPipe UI design: phones and tablets, portrait and landscape
 
-Status: plan for 0.2.0. Replaces the "phone layout everywhere" of 0.1.x.
+Status: implemented in 0.2.0. Replaces the "phone layout everywhere" of 0.1.x.
 
 ## 1. Measured screens (logical px)
 

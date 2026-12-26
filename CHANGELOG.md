@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - **Resume where you left off:** a half-watched video continues at its
   saved position, from the Library or the feed (#10).
@@ -17,6 +17,8 @@
   (#8).
 - CI loads the UI offscreen and fails on QML errors; actions moved off
   Node 20 (#14).
+- Tested on the Lenovo Tab M10 in landscape: resume, the playlist dialog
+  with the on-screen keyboard and Enter.
 
 ## 0.2.0 – new design, monitors, subscriptions
 
