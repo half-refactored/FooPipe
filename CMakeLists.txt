@@ -14,6 +14,7 @@ find_package(Threads REQUIRED)
 add_library(foopipe_core STATIC
     core/networking/HttpClient.cpp
     core/networking/MirrorResolver.cpp
+    core/networking/NetworkErrors.cpp
     core/subscriptions/SubscriptionFeeds.cpp
     core/extraction/ParsingUtils.cpp
     core/extraction/ServiceRegistry.cpp
@@ -94,6 +95,21 @@ target_include_directories(mirror_resolver_tests PRIVATE
 )
 
 target_link_libraries(mirror_resolver_tests PRIVATE
+    foopipe_core
+    Qt5::Core
+    Qt5::Network
+    Qt5::Test
+)
+
+add_executable(network_errors_tests
+    tests/unit/test_network_errors.cpp
+)
+
+target_include_directories(network_errors_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}
+)
+
+target_link_libraries(network_errors_tests PRIVATE
     foopipe_core
     Qt5::Core
     Qt5::Network
@@ -299,6 +315,7 @@ add_test(NAME bandcamp_tests COMMAND bandcamp_tests)
 add_test(NAME mediaccc_tests COMMAND mediaccc_tests)
 add_test(NAME stream_selection_tests COMMAND stream_selection_tests)
 add_test(NAME mirror_resolver_tests COMMAND mirror_resolver_tests)
+add_test(NAME network_errors_tests COMMAND network_errors_tests)
 add_test(NAME subscription_feeds_tests COMMAND subscription_feeds_tests)
 add_test(NAME playback_download_tests COMMAND playback_download_tests)
 add_test(NAME database_tests COMMAND database_tests)

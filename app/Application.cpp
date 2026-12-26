@@ -1,6 +1,7 @@
 #include "Application.h"
 
 #include "core/networking/MirrorResolver.h"
+#include "core/networking/NetworkErrors.h"
 #include "core/playback/StreamSelection.h"
 #include "core/subscriptions/SubscriptionFeeds.h"
 
@@ -730,7 +731,7 @@ void FooPipeApplication::refreshSubscriptions(bool force)
                 } else {
                     ++failed;
                 }
-                m_database.setSubscriptionChecked(serviceId, channelId, checkedAt, error);
+                m_database.setSubscriptionChecked(serviceId, channelId, checkedAt, foopipe::net::friendlyError(error));
             }
             setSetting(QStringLiteral("subscriptionsCheckedAt"), checkedAt);
             m_subscriptionsRefreshing = false;
@@ -989,6 +990,9 @@ void FooPipeApplication::searchAsync(const QString& serviceId, const QString& qu
             }
         }
 
+        // Readable for people: "No internet connection…" instead of a
+        // Python traceback line from yt-dlp.
+        resultStatus = foopipe::net::friendlyError(resultStatus);
         QMetaObject::invokeMethod(this, [this, serviceId, query, results, resultStatus, request, page]() {
             if (request != m_searchRequestId) {
                 return; // a newer search replaced this one
@@ -1052,7 +1056,7 @@ void FooPipeApplication::extractVideoAsync(const QString& serviceId, const QStri
             m_status = video.isEmpty() || !video.value(QStringLiteral("error")).toString().isEmpty()
                 ? (video.value(QStringLiteral("error")).toString().isEmpty()
                     ? QStringLiteral("Media extraction failed")
-                    : video.value(QStringLiteral("error")).toString())
+                    : foopipe::net::friendlyError(video.value(QStringLiteral("error")).toString()))
                 : QStringLiteral("Formats ready");
             emit statusChanged();
         }, Qt::QueuedConnection);
@@ -1140,7 +1144,7 @@ void FooPipeApplication::beginPlayback(const QString& sourceUrl, const QVariantM
     m_status = sourceUrl.isEmpty()
         ? (video.value(QStringLiteral("error")).toString().isEmpty()
             ? QStringLiteral("No playable stream found")
-            : video.value(QStringLiteral("error")).toString())
+            : foopipe::net::friendlyError(video.value(QStringLiteral("error")).toString()))
         : QStringLiteral("Player ready");
     emit statusChanged();
 }
