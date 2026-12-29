@@ -112,18 +112,18 @@ jobs:
           esac
           mkdir -p bundle && cd bundle
           Y=https://github.com/yt-dlp/yt-dlp/releases/latest/download
-          curl -fsSLO "$Y/$ytdlp.zip" -fsSLO "$Y/SHA2-256SUMS"
+          curl --retry 4 --retry-all-errors -fsSLO "$Y/$ytdlp.zip" -fsSLO "$Y/SHA2-256SUMS"
           grep " $ytdlp.zip\$" SHA2-256SUMS | sha256sum -c -
           unzip -q "$ytdlp.zip" -d yt-dlp
           mv "yt-dlp/$ytdlp" yt-dlp/yt-dlp
           chmod +x yt-dlp/yt-dlp
           if [ -n "$deno" ]; then
             D=https://github.com/denoland/deno/releases/latest/download
-            curl -fsSLO "$D/$deno.zip" -fsSLO "$D/$deno.zip.sha256sum"
+            curl --retry 4 --retry-all-errors -fsSLO "$D/$deno.zip" -fsSLO "$D/$deno.zip.sha256sum"
             sha256sum -c "$deno.zip.sha256sum"
             unzip -q "$deno.zip"
             chmod +x deno
-            curl -fsSL -o deno-LICENSE.md https://raw.githubusercontent.com/denoland/deno/main/LICENSE.md
+            curl --retry 4 --retry-all-errors -fsSL -o deno-LICENSE.md https://raw.githubusercontent.com/denoland/deno/main/LICENSE.md
           fi
           rm -f ./*.zip ./*.sha256sum SHA2-256SUMS
           ls -la . yt-dlp

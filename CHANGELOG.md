@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.2
+
+- Without internet, the feed, the player and subscriptions say "No internet
+  connection. Check Wi-Fi or mobile data…" instead of a long technical
+  error from yt-dlp; other errors are shortened to one readable line.
+- CI retries downloads in the click build.
+- No more crash when the phone's media service (media-hub) restarts while
+  FooPipe runs: the player stops using the dead session and asks to reopen
+  FooPipe (#82).
+- Tested on the OnePlus Nord N100 (media-hub killed during playback) and
+  the Lenovo Tab M10.
+
 ## 0.2.1
 
 - **Resume where you left off:** a half-watched video continues at its
