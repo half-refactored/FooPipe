@@ -293,6 +293,10 @@ ApplicationWindow {
     function playSelected(keepQueue, stayHere) {
         if (!selectedResult)
             return
+        if (mediaSessionLost) {
+            showToast("Media service restarted \u2013 close and reopen FooPipe to play again")
+            return
+        }
         videoFailed = false
         mediaServiceStuck = false
         audioFallbackTried = false
@@ -3271,7 +3275,7 @@ ApplicationWindow {
                         // so and that a restart helps.
                         Rectangle {
                             Layout.fillWidth: true
-                            visible: videoFailed || mediaServiceStuck
+                            visible: videoFailed || mediaServiceStuck || mediaSessionLost
                             implicitHeight: videoFailedColumn.implicitHeight + 2 * space3
                             radius: radiusCard
                             color: surfaceBackground
@@ -3285,7 +3289,9 @@ ApplicationWindow {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: !mediaServiceStuck
+                                    text: mediaSessionLost
+                                        ? "The phone's media service was restarted, so FooPipe can't play anything right now. Close FooPipe (swipe it away) and open it again."
+                                        : !mediaServiceStuck
                                         ? "The video did not start. Play the sound instead?"
                                         : audioFallbackTried
                                         ? "Not even the sound started. The sound service has probably stopped, so other apps can't play either. Restart the device, then try again."
@@ -3295,7 +3301,7 @@ ApplicationWindow {
                                 }
                                 GridLayout {
                                     Layout.fillWidth: true
-                                    visible: videoFailed
+                                    visible: videoFailed && !mediaSessionLost
                                     columns: playerColumn.width < 420 ? 1 : 2
                                     columnSpacing: space2
                                     rowSpacing: space2
@@ -3704,6 +3710,14 @@ ApplicationWindow {
     // the sound service (PulseAudio) crashed and media-hub kept talking to
     // the dead instance. Only a restart helps; the app can't do it itself.
     property bool mediaServiceStuck: false
+    // media-hub was restarted while FooPipe ran (#82). Ubuntu Touch's media
+    // plugin keeps its old D-Bus session and crashes on the next play(), so
+    // the player is left alone until FooPipe is restarted.
+    property bool mediaSessionLost: false
+    function isMediaSessionLost(error, text) {
+        return error === MediaPlayer.ServiceMissing
+            || /No such object path|UnknownObject|ServiceUnknown/.test(text || "")
+    }
     property bool videoPlayedOnDevice: foopipeApp.getSetting("videoPlayedOnDevice", "false").toString() === "true"
 
     Timer {
@@ -3729,6 +3743,8 @@ ApplicationWindow {
                 reloadingSource = true
                 reloadGuard.restart()
                 mediaPlayer.stop()
+                if (mediaSessionLost)
+                    return
                 mediaPlayer.source = ""
                 mediaPlayer.source = source
                 mediaPlayer.play()
@@ -3811,6 +3827,16 @@ ApplicationWindow {
             userStopped = false
         }
         onError: {
+            // media-hub was restarted under us (#82): the plugin's session is
+            // gone and another play() crashes the app. Stop using the player.
+            if (isMediaSessionLost(error, errorString)) {
+                mediaSessionLost = true
+                awaitingPlayback = false
+                startWatchdog.stop()
+                foopipeApp.status = "The media service restarted. Close and reopen FooPipe to play again."
+                foopipeApp.stopPlayback()
+                return
+            }
             if (reloadingSource)
                 return
             if (error !== MediaPlayer.NoError) {
@@ -3855,6 +3881,10 @@ ApplicationWindow {
             sourceChangedAt = Date.now()
             startRetries = 0
             mediaPlayer.stop()
+            if (mediaSessionLost) {
+                startWatchdog.stop()
+                return
+            }
             mediaPlayer.source = foopipeApp.playbackSource
             if (foopipeApp.playbackSource.toString().length > 0)
                 startWatchdog.restart()
@@ -3862,6 +3892,8 @@ ApplicationWindow {
                 startWatchdog.stop()
         }
         function onPlaybackStateChanged() {
+            if (mediaSessionLost)
+                return // #82: no calls into a dead media-hub session
             if (foopipeApp.playbackState === 1)
                 mediaPlayer.play()
             else if (foopipeApp.playbackState === 2)
