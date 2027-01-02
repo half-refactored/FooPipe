@@ -47,6 +47,9 @@ class FooPipeApplication : public QObject
     Q_PROPERTY(QVariantList playlists READ playlists NOTIFY playlistsChanged)
     Q_PROPERTY(QVariantList watchHistory READ watchHistory NOTIFY watchHistoryChanged)
     Q_PROPERTY(int playbackPosition READ playbackPosition NOTIFY playbackPositionChanged)
+    // The tracks of the album that is playing (Bandcamp), empty otherwise.
+    Q_PROPERTY(QVariantList playingTracks READ playingTracks NOTIFY playingTracksChanged)
+    Q_PROPERTY(int currentTrack READ currentTrack NOTIFY playingTracksChanged)
 
 public:
     explicit FooPipeApplication(QObject* parent = nullptr);
@@ -122,6 +125,10 @@ public:
     Q_INVOKABLE bool clearSearchHistory();
     Q_INVOKABLE bool saveWatchPosition(const QString& serviceId, const QString& mediaId, const QString& title, int positionSeconds);
     int playbackPosition() const;
+    QVariantList playingTracks() const { return m_playingTracks; }
+    int currentTrack() const { return m_currentTrack; }
+    // Play track "index" of the playing album; false if there is none.
+    Q_INVOKABLE bool playTrack(int index);
     Q_INVOKABLE void extractVideoAsync(const QString& serviceId, const QString& mediaId, const QString& mediaUrl = QString());
     Q_INVOKABLE void playMediaAsync(const QString& serviceId, const QString& mediaId, const QString& mediaUrl = QString());
     Q_INVOKABLE void resumePlayback();
@@ -147,6 +154,7 @@ public slots:
 signals:
     void statusChanged();
     void playbackSourceChanged();
+    void playingTracksChanged();
     void playbackStateChanged();
     void serviceCatalogChanged();
     void recentSearchesChanged();
@@ -206,6 +214,8 @@ private:
     void beginPlayback(const QString& sourceUrl, const QVariantMap& video,
         const QString& serviceId, const QString& mediaId, const QString& mediaUrl);
     QVariantMap m_extractedVideo;
+    QVariantList m_playingTracks;
+    int m_currentTrack = 0;
     int m_playbackPosition = 0;
     QVariantList m_feedResults;
     QVariantList m_subscriptionFeed;

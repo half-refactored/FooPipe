@@ -1,0 +1,41 @@
+{
+ "id": 203035041,
+ "name": "Sufjan Stevens",
+ "bandcamp_url": "https://music.sufjan.com",
+ "bio_image_id": 48422734,
+ "discography": [
+  {
+   "item_id": 2802390187,
+   "item_type": "album",
+   "artist_name": null,
+   "band_name": "Sufjan Stevens",
+   "title": "Javelin",
+   "art_id": 953978834,
+   "release_date": "06 Oct 2023 00:00:00 GMT",
+   "is_purchasable": true,
+   "band_id": 203035041
+  },
+  {
+   "item_id": 3962118479,
+   "item_type": "album",
+   "artist_name": null,
+   "band_name": "Sufjan Stevens",
+   "title": "Worst Christmas Ever!",
+   "art_id": 3187633425,
+   "release_date": "06 Nov 2026 00:00:00 GMT",
+   "is_purchasable": true,
+   "band_id": 203035041
+  },
+  {
+   "item_id": 1891263657,
+   "item_type": "album",
+   "artist_name": null,
+   "band_name": "Sufjan Stevens",
+   "title": "Carrie & Lowell (10th Anniversary Edition)",
+   "art_id": 1059506682,
+   "release_date": "30 May 2025 00:00:00 GMT",
+   "is_purchasable": true,
+   "band_id": 203035041
+  }
+ ]
+}

@@ -52,8 +52,9 @@ computer monitors ([docs/UI_DESIGN.md](docs/UI_DESIGN.md)).
   resume, retry, cancel; play saved files offline.
 - **Collect:** playlists (add from the feed card or the player, reorder,
   remove, play all with automatic next item).
-- **Follow:** subscribe to YouTube channels, PeerTube channels and
-  media.ccc.de conferences; their new videos appear under Subscriptions.
+- **Follow:** subscribe to YouTube and PeerTube channels, media.ccc.de
+  conferences and SoundCloud and Bandcamp artists; what's new appears under
+  Subscriptions.
 - **Remember:** watch and search history; play again from the history,
   remove entries or clear it.
 

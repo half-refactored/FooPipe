@@ -1,0 +1,60 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
+      <channel>
+        <atom:link href="https://feeds.soundcloud.com/users/soundcloud:users:1647047558/sounds.rss" rel="self" type="application/rss+xml"/>
+        <atom:link href="https://feeds.soundcloud.com/users/soundcloud:users:1647047558/sounds.rss?before=2444399448" rel="next" type="application/rss+xml"/>
+        <title>@ngnguyenanh's Podcast</title>
+        <link>https://beacons.ai/ngnguyenanh</link>
+        <pubDate>Wed, 16 Dec 2026 07:32:54 +0000</pubDate>
+        <lastBuildDate>Wed, 16 Dec 2026 07:32:54 +0000</lastBuildDate>
+        <ttl>60</ttl>
+        <language>en</language>
+        <copyright>All rights reserved</copyright>
+        <webMaster>feeds@soundcloud.com (SoundCloud Feeds)</webMaster>
+        <description>Description</description>
+        <itunes:subtitle>Podcast by ngnguyenanh</itunes:subtitle>
+        <itunes:owner>
+          <itunes:name>ngnguyenanh</itunes:name>
+          <itunes:email>feeds@soundcloud.com</itunes:email>
+        </itunes:owner>
+        <itunes:author>ngnguyenanh</itunes:author>
+        <itunes:explicit>no</itunes:explicit>
+        <itunes:image href="https://i1.sndcdn.com/avatars-zVyYffT5RJ5rH5mP-Draz9A-original.jpg"/>
+        <image>
+          <url>https://i1.sndcdn.com/avatars-zVyYffT5RJ5rH5mP-Draz9A-original.jpg</url>
+          <title>ngnguyenanh</title>
+          <link>https://beacons.ai/ngnguyenanh</link>
+        </image>
+        <itunes:category text="Business"/>
+        
+      <item>
+      <guid isPermaLink="false">tag:soundcloud,2010:tracks/2447986227</guid>
+      <title>GIÓ ĐÔNG LẠNH CẦN LẮM MỘT BỜ VAI.. CHỈ MUỐN ANH ĐẾN ÔM EM LÚC NÀY | PLAYLIST SƯỞI ẤM NHỮNG NGÀY ĐÔNG SE LẠNH</title>
+      <pubDate>Tue, 01 Dec 2026 08:50:31 +0000</pubDate>
+      <link>https://soundcloud.com/ngnguyenanh/gio-dong-lanh-can-lam-mot-bo-vai-playlist-lofi-suoi-am-nhung-ngay-dong-se-lanh</link>
+      <itunes:duration>00:20:01</itunes:duration>
+      <itunes:author>ngnguyenanh</itunes:author>
+      <itunes:explicit>no</itunes:explicit>
+      <itunes:summary>Summary</itunes:summary>
+      <itunes:subtitle>🎧 Giữa những ngày đông se lạnh, có những người t…</itunes:subtitle>
+      <description>Description</description>
+      <enclosure type="audio/mpeg" url="https://feeds.soundcloud.com/stream/2447986227-ngnguyenanh-gio-dong-lanh-can-lam-mot-bo-vai-playlist-lofi-suoi-am-nhung-ngay-dong-se-lanh.mp3" length="16732749"/>
+      <itunes:image href="https://i1.sndcdn.com/artworks-ydm47YbEtn1TN1Cn-hB5gwQ-t3000x3000.jpg"/>
+    </item>
+      <item>
+      <guid isPermaLink="false">tag:soundcloud,2010:tracks/2446359066</guid>
+      <title>THẬT LÒNG ANH RẤT MUỐN BIẾT.. CÒN CÓ THỂ GẶP EM KHÔNG? | ANH VẪN Ở ĐÂY (PIANO VER) - LONG KAI x VIAM</title>
+      <pubDate>Sat, 28 Nov 2026 13:21:57 +0000</pubDate>
+      <link>https://soundcloud.com/ngnguyenanh/anh-van-o-day-piano-version-longkai-x-viam</link>
+      <itunes:duration>00:04:47</itunes:duration>
+      <itunes:author>ngnguyenanh</itunes:author>
+      <itunes:explicit>no</itunes:explicit>
+      <itunes:summary>Summary</itunes:summary>
+      <itunes:subtitle>🎵 ANH VẪN Ở ĐÂY (PIANO VERSION) 
+“Thật lòng anh …</itunes:subtitle>
+      <description>Description</description>
+      <enclosure type="audio/mpeg" url="https://feeds.soundcloud.com/stream/2446359066-ngnguyenanh-anh-van-o-day-piano-version-longkai-x-viam.mp3" length="3780501"/>
+      <itunes:image href="https://i1.sndcdn.com/artworks-1AxTMYFj25uzvQWz-OlsOVQ-t3000x3000.jpg"/>
+    </item>
+  </channel>
+</rss>

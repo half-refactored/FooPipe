@@ -1,11 +1,16 @@
 #include "SubscriptionFeeds.h"
 
 #include <QDateTime>
+#include <QLocale>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QUrlQuery>
+#include <QVariant>
 #include <QXmlStreamReader>
+#include <algorithm>
+
+#include "services/bandcamp/BandcampService.h"
 
 namespace foopipe::subs
 {
@@ -13,7 +18,9 @@ bool supportsSubscriptions(const QString& serviceId)
 {
     return serviceId == QStringLiteral("youtube")
         || serviceId == QStringLiteral("peertube")
-        || serviceId == QStringLiteral("mediaccc");
+        || serviceId == QStringLiteral("mediaccc")
+        || serviceId == QStringLiteral("soundcloud")
+        || serviceId == QStringLiteral("bandcamp");
 }
 
 QUrl feedUrl(const QString& serviceId, const QString& channelId)
@@ -47,6 +54,14 @@ QUrl feedUrl(const QString& serviceId, const QString& channelId)
     }
     if (serviceId == QStringLiteral("mediaccc")) {
         return QUrl(QStringLiteral("https://api.media.ccc.de/public/conferences/") + channelId);
+    }
+    bool numeric = false;
+    channelId.toLongLong(&numeric);
+    if (serviceId == QStringLiteral("soundcloud") && numeric) {
+        return QUrl(QStringLiteral("https://feeds.soundcloud.com/users/soundcloud:users:%1/sounds.rss").arg(channelId));
+    }
+    if (serviceId == QStringLiteral("bandcamp") && numeric) {
+        return QUrl(QStringLiteral("https://bandcamp.com/api/mobile/24/band_details?band_id=") + channelId);
     }
     return QUrl();
 }
@@ -223,7 +238,169 @@ bool parseFeed(const QString& serviceId, const QString& channelId,
     if (serviceId == QStringLiteral("mediaccc")) {
         return parseMediaCccConference(payload, items);
     }
+    if (serviceId == QStringLiteral("soundcloud")) {
+        return parseSoundCloudRss(payload, channelId, items);
+    }
+    if (serviceId == QStringLiteral("bandcamp")) {
+        return parseBandcampDiscography(payload, items);
+    }
     items.clear();
     return false;
+}
+namespace
+{
+// "Tue, 01 Dec 2026 08:50:31 +0000" (RSS) and "06 Nov 2026 00:00:00 GMT" (Bandcamp).
+qint64 parseEnglishDate(const QString& text)
+{
+    QString value = text.trimmed();
+    const int comma = value.indexOf(QLatin1Char(','));
+    if (comma >= 0 && comma < 5) {
+        value = value.mid(comma + 1).trimmed();
+    }
+    const QString dateTime = value.left(20); // "06 Nov 2026 00:00:00"
+    QDateTime time = QLocale::c().toDateTime(dateTime, QStringLiteral("dd MMM yyyy HH:mm:ss"));
+    if (!time.isValid()) {
+        time = QLocale::c().toDateTime(dateTime, QStringLiteral("d MMM yyyy HH:mm:ss"));
+    }
+    if (!time.isValid()) {
+        return 0;
+    }
+    time.setTimeSpec(Qt::UTC);
+    const QString zone = value.mid(20).trimmed();
+    if (zone.size() == 5 && (zone.at(0) == QLatin1Char('+') || zone.at(0) == QLatin1Char('-'))) {
+        const int minutes = zone.mid(1, 2).toInt() * 60 + zone.mid(3, 2).toInt();
+        return time.toSecsSinceEpoch() - (zone.at(0) == QLatin1Char('+') ? 1 : -1) * minutes * 60;
+    }
+    return time.toSecsSinceEpoch();
+}
+
+// "00:20:01", "04:47" or "287" as seconds.
+int parseClockDuration(const QString& text)
+{
+    int seconds = 0;
+    for (const QString& part : text.trimmed().split(QLatin1Char(':'))) {
+        seconds = seconds * 60 + part.toInt();
+    }
+    return seconds;
+}
+}
+
+bool parseSoundCloudRss(const QByteArray& xml, const QString& channelId, QList<SearchResult>& items)
+{
+    items.clear();
+    QXmlStreamReader reader(xml);
+    QString channelName;
+    QString channelUrl;
+    SearchResult entry;
+    bool inItem = false;
+
+    while (!reader.atEnd()) {
+        reader.readNext();
+        if (reader.isStartElement()) {
+            const QStringRef name = reader.name();
+            const QStringRef prefix = reader.prefix();
+            if (name == QLatin1String("item")) {
+                inItem = true;
+                entry = SearchResult();
+            } else if (prefix == QLatin1String("itunes") && name == QLatin1String("author")) {
+                const QString author = reader.readElementText();
+                if (inItem) {
+                    entry.author = author;
+                } else if (channelName.isEmpty()) {
+                    channelName = author;
+                }
+            } else if (!inItem) {
+                continue;
+            } else if (name == QLatin1String("guid")) {
+                // "tag:soundcloud,2010:tracks/2447986227"
+                const QString guid = reader.readElementText();
+                const int slash = guid.lastIndexOf(QLatin1Char('/'));
+                if (guid.contains(QLatin1String(":tracks/")) && slash >= 0) {
+                    entry.id = guid.mid(slash + 1);
+                }
+            } else if (prefix.isEmpty() && name == QLatin1String("title")) {
+                entry.title = reader.readElementText();
+            } else if (prefix.isEmpty() && name == QLatin1String("link")) {
+                entry.url = QUrl(reader.readElementText().trimmed());
+            } else if (name == QLatin1String("pubDate")) {
+                entry.publishedAt = parseEnglishDate(reader.readElementText());
+            } else if (prefix == QLatin1String("itunes") && name == QLatin1String("duration")) {
+                entry.durationSeconds = parseClockDuration(reader.readElementText());
+            } else if (prefix == QLatin1String("itunes") && name == QLatin1String("image")) {
+                entry.thumbnailUrl = QUrl(reader.attributes().value(QStringLiteral("href")).toString());
+            }
+        } else if (reader.isEndElement() && reader.name() == QLatin1String("item")) {
+            inItem = false;
+            if (!entry.id.isEmpty() && !entry.title.isEmpty() && entry.url.isValid()) {
+                entry.type = QStringLiteral("track");
+                if (entry.author.isEmpty()) {
+                    entry.author = channelName;
+                }
+                entry.channelId = channelId;
+                entry.channelName = entry.author;
+                // https://soundcloud.com/<user>/<track> -> the user's page
+                const QString path = entry.url.path();
+                const int second = path.indexOf(QLatin1Char('/'), 1);
+                channelUrl = QStringLiteral("https://soundcloud.com") + (second > 0 ? path.left(second) : path);
+                entry.channelUrl = channelUrl;
+                items.append(entry);
+            }
+        }
+    }
+    return !reader.hasError() || !items.isEmpty();
+}
+
+bool parseBandcampDiscography(const QByteArray& json, QList<SearchResult>& items)
+{
+    items.clear();
+    const QJsonDocument document = QJsonDocument::fromJson(json);
+    if (!document.isObject()) {
+        return false;
+    }
+    const QJsonObject root = document.object();
+    const QString bandId = root.value(QStringLiteral("id")).toVariant().toString();
+    const QString bandName = root.value(QStringLiteral("name")).toString();
+    const QString bandUrl = root.value(QStringLiteral("bandcamp_url")).toString();
+    if (bandId.isEmpty()) {
+        return false;
+    }
+
+    for (const QJsonValue& value : root.value(QStringLiteral("discography")).toArray()) {
+        const QJsonObject release = value.toObject();
+        const QString type = release.value(QStringLiteral("item_type")).toString();
+        const QString itemId = release.value(QStringLiteral("item_id")).toVariant().toString();
+        const QString title = release.value(QStringLiteral("title")).toString();
+        if ((type != QLatin1String("album") && type != QLatin1String("track"))
+            || itemId.isEmpty() || title.isEmpty()) {
+            continue;
+        }
+        const QString releaseBand = release.value(QStringLiteral("band_id")).toVariant().toString();
+        SearchResult item;
+        item.id = BandcampService::mediaId(type.left(1), releaseBand.isEmpty() ? bandId : releaseBand, itemId);
+        item.title = title;
+        item.author = release.value(QStringLiteral("artist_name")).toString();
+        if (item.author.isEmpty()) {
+            item.author = release.value(QStringLiteral("band_name")).toString();
+        }
+        if (item.author.isEmpty()) {
+            item.author = bandName;
+        }
+        item.type = type;
+        // The API gives no page per release; the artist's page is the link.
+        item.url = QUrl(bandUrl);
+        item.thumbnailUrl = BandcampService::artUrl(release.value(QStringLiteral("art_id")).toVariant().toLongLong());
+        item.publishedAt = parseEnglishDate(release.value(QStringLiteral("release_date")).toString());
+        item.channelId = bandId;
+        item.channelName = bandName;
+        item.channelUrl = bandUrl;
+        items.append(item);
+    }
+    std::stable_sort(items.begin(), items.end(), [](const SearchResult& a, const SearchResult& b) {
+        return a.publishedAt > b.publishedAt;
+    });
+    if (items.size() > 15) {
+        items = items.mid(0, 15);
+    }
+    return !items.isEmpty();
 }
 }

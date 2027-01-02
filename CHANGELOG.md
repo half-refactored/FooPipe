@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Subscribe to SoundCloud and Bandcamp artists:** all five services can
+  now be followed. SoundCloud uses the artist's public RSS feed, Bandcamp
+  its app API (discography with release dates).
+- **Bandcamp works again:** Bandcamp's web pages show scripts a bot check,
+  so search returned nothing and albums didn't play. Search, playback and
+  subscriptions now use Bandcamp's app API. Search also lists artists and
+  labels (Play starts their newest release), with cover pictures. Albums play all their tracks in
+  order ("Track 3 of 16" with « » on the player page); autoplay continues
+  after the last one.
+- **Subscribe from the player also for history and links:** videos started
+  from the watch history or a link had no channel, so the player's
+  Subscribe button stayed hidden. The channel now comes from the
+  extraction (YouTube, Bandcamp).
+- **Selection stays with its list:** a video selected in the feed no longer
+  shows its sheet on the Subscriptions page (and the other way round), also
+  after a visit to the player or Library in between.
 - **YouTube starts faster:** yt-dlp keeps YouTube's preprocessed player
   between videos (a small bundled yt-dlp plugin switches on its cache;
   FooPipe keeps the two newest, about 5 MB each). Extraction on the N100

@@ -213,6 +213,9 @@ ApplicationWindow {
         if (!nearEnd || Date.now() - sourceChangedAt < 3000)
             return
         endHandled = true
+        // An album: its next track first, then autoplay as usual.
+        if (foopipeApp.playTrack(foopipeApp.currentTrack + 1))
+            return
         if (autoplayEnabled && upNext() !== null) {
             playNextAutomatically()
         } else {
@@ -843,6 +846,9 @@ ApplicationWindow {
     // Bumped when subscriptions change, so isSubscribedTo() re-evaluates.
     property int subscriptionsRevision: 0
     property int previousView: 0
+    // The last list page (0 feed, 2 subscriptions) the user was on; the
+    // selection belongs to it, even across a visit to the player or Library.
+    property int lastListView: 0
     readonly property var selectedChannel: {
         if (subscriptionFilter.length === 0)
             return null
@@ -915,9 +921,13 @@ ApplicationWindow {
             foopipeApp.markSubscriptionsSeen()
         if (activeView === 2)
             foopipeApp.refreshSubscriptions(false)
-        // The selection belongs to the list it was made in.
-        if ((previousView === 0 && activeView === 2) || (previousView === 2 && activeView === 0))
-            selectedResult = null
+        // The selection belongs to the list it was made in, also when the
+        // user went through another page (player, Library) in between.
+        if (activeView === 0 || activeView === 2) {
+            if (activeView !== lastListView)
+                selectedResult = null
+            lastListView = activeView
+        }
         previousView = activeView
         if (activeView === 1)
             refreshSavedFiles()
@@ -3268,6 +3278,39 @@ ApplicationWindow {
                             }
                         }
 
+                        // Album: which track plays, previous / next track.
+                        RowLayout {
+                            readonly property var tracks: foopipeApp.playingTracks
+                            readonly property int track: foopipeApp.currentTrack
+                            Layout.fillWidth: true
+                            visible: tracks.length > 1
+                            spacing: space2
+                            IconButton {
+                                size: 40
+                                glyph: "\u00ab"
+                                enabled: parent.track > 0
+                                opacity: enabled ? 1 : 0.4
+                                onClicked: foopipeApp.playTrack(parent.track - 1)
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: parent.tracks.length > 1
+                                    ? "Track " + (parent.track + 1) + " of " + parent.tracks.length
+                                      + "  ·  " + (parent.tracks[parent.track].title || "")
+                                    : ""
+                                color: primaryText
+                                font.pixelSize: 14
+                                elide: Text.ElideRight
+                            }
+                            IconButton {
+                                size: 40
+                                glyph: "\u00bb"
+                                enabled: parent.track + 1 < parent.tracks.length
+                                opacity: enabled ? 1 : 0.4
+                                onClicked: foopipeApp.playTrack(parent.track + 1)
+                            }
+                        }
+
                         AccentButton {
                             Layout.fillWidth: true
                             visible: canSubscribe(loadedResult)
@@ -3485,6 +3528,7 @@ ApplicationWindow {
                                 }
                             }
                         }
+
 
                         RowLayout {
                             Layout.fillWidth: true
@@ -3979,6 +4023,21 @@ ApplicationWindow {
                     title: video.title, author: video.author || "",
                     thumbnailUrl: video.thumbnailUrl || "" })
                 loadedTitle = video.title
+            }
+            // A Bandcamp artist plays its newest release: show that title.
+            if (loadedResult && loadedResult.type === "artist" && video.title
+                    && video.id === loadedResult.id && loadedTitle !== video.title)
+                loadedTitle = video.title
+            // History entries and opened links carry no channel: take it from
+            // the extraction so the player can subscribe. Only YouTube and
+            // Bandcamp give the same ID that subscriptions use.
+            const service = loadedResult ? mediaService(loadedResult) : ""
+            if (loadedResult && !loadedResult.channelId && video.channelId
+                    && video.id === loadedResult.id && (service === "youtube" || service === "bandcamp")) {
+                loadedResult = Object.assign({}, loadedResult, {
+                    channelId: video.channelId,
+                    channelName: loadedResult.channelName || video.author || "",
+                    channelUrl: service === "youtube" ? "https://www.youtube.com/channel/" + video.channelId : "" })
             }
         }
         function onFeedResultsChanged() { searchResults = foopipeApp.feedResults }

@@ -1,0 +1,51 @@
+{
+ "id": 3962118479,
+ "type": "a",
+ "title": "Worst Christmas Ever!",
+ "bandcamp_url": "https://music.sufjan.com/album/worst-christmas-ever",
+ "art_id": 3187633425,
+ "band": {
+  "band_id": 203035041,
+  "name": "Sufjan Stevens",
+  "image_id": 48422734
+ },
+ "tralbum_artist": "Sufjan Stevens",
+ "album_id": 3962118479,
+ "album_title": "Worst Christmas Ever!",
+ "release_date": 1793923200,
+ "is_purchasable": true,
+ "tracks": [
+  {
+   "track_id": 1812294417,
+   "title": "Silent Night",
+   "track_num": 1,
+   "streaming_url": {
+    "mp3-128": "https://bandcamp.com/stream_redirect?enc=mp3-128&track_id=1812294417&ts=1&t=fixture"
+   },
+   "duration": 146.12,
+   "album_title": null,
+   "band_name": "Sufjan Stevens",
+   "art_id": null,
+   "album_id": 3962118479,
+   "is_streamable": true,
+   "band_id": 203035041,
+   "track_url": "https://music.sufjan.com/track/silent-night-2"
+  },
+  {
+   "track_id": 1080611841,
+   "title": "Put The Lights On The Tree",
+   "track_num": 2,
+   "streaming_url": {
+    "mp3-128": "https://bandcamp.com/stream_redirect?enc=mp3-128&track_id=1080611841&ts=1&t=fixture"
+   },
+   "duration": 108.745,
+   "album_title": null,
+   "band_name": "Sufjan Stevens",
+   "art_id": null,
+   "album_id": 3962118479,
+   "is_streamable": true,
+   "band_id": 203035041,
+   "track_url": "https://music.sufjan.com/track/put-the-lights-on-the-tree-2"
+  }
+ ]
+}
