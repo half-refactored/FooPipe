@@ -1,7 +1,10 @@
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QTemporaryDir>
 #include <QTest>
 
+#include "core/extraction/YtDlpRunner.h"
 #include "services/youtube/YouTubeService.h"
 
 class YouTubeServiceTest : public QObject
@@ -16,6 +19,7 @@ private slots:
     void unknownAudioCodecCountsAsSound();
     void decimalBitratesAreKept();
     void extractsArbitraryMediaUrl();
+    void prunesOldCachedPlayers();
 };
 
 void YouTubeServiceTest::parsesFixtureSearch()
@@ -155,6 +159,35 @@ void YouTubeServiceTest::extractsArbitraryMediaUrl()
     const QStringList arguments = QString::fromUtf8(capturedArguments.readAll()).trimmed().split(QLatin1Char('\n'));
     QVERIFY(!arguments.isEmpty());
     QCOMPARE(arguments.last(), mediaUrl);
+}
+
+void YouTubeServiceTest::prunesOldCachedPlayers()
+{
+    QTemporaryDir cache;
+    QVERIFY(cache.isValid());
+    QDir dir(cache.path());
+    QVERIFY(dir.mkpath(QStringLiteral("challenge-solver")));
+    const QString solver = cache.path() + QStringLiteral("/challenge-solver/");
+    const QStringList names {
+        QStringLiteral("player,old.json"), QStringLiteral("player,middle.json"),
+        QStringLiteral("player,new.json"), QStringLiteral("lib.json"),
+    };
+    QDateTime time = QDateTime::currentDateTime().addDays(-3);
+    for (const QString& name : names) {
+        QFile file(solver + name);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("{}");
+        file.setFileTime(time, QFileDevice::FileModificationTime);
+        file.close();
+        time = time.addDays(1);
+    }
+
+    YtDlpRunner::pruneChallengeCache(cache.path(), 2);
+
+    QVERIFY(!QFileInfo::exists(solver + QStringLiteral("player,old.json")));
+    QVERIFY(QFileInfo::exists(solver + QStringLiteral("player,middle.json")));
+    QVERIFY(QFileInfo::exists(solver + QStringLiteral("player,new.json")));
+    QVERIFY(QFileInfo::exists(solver + QStringLiteral("lib.json")));
 }
 
 QTEST_APPLESS_MAIN(YouTubeServiceTest)

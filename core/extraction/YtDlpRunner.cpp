@@ -54,7 +54,25 @@ QStringList YtDlpRunner::baseArguments()
     if (!deno.isEmpty()) {
         arguments << QStringLiteral("--js-runtimes") << QStringLiteral("deno:") + deno;
     }
+
+    const QString plugins = appDir() + QStringLiteral("/yt-dlp-plugins");
+    if (!appDir().isEmpty() && QFileInfo(plugins).isDir()) {
+        arguments << QStringLiteral("--plugin-dirs") << plugins;
+    }
     return arguments;
+}
+
+void YtDlpRunner::pruneChallengeCache(const QString& ytDlpCacheDir, int keep)
+{
+    QDir dir(ytDlpCacheDir + QStringLiteral("/challenge-solver"));
+    if (!dir.exists()) {
+        return;
+    }
+    const QFileInfoList players = dir.entryInfoList(
+        QStringList { QStringLiteral("player*") }, QDir::Files, QDir::Time);
+    for (int i = keep; i < players.size(); ++i) {
+        QFile::remove(players.at(i).absoluteFilePath());
+    }
 }
 
 YtDlpResult YtDlpRunner::run(const QStringList& arguments, int timeoutMs, const QString& timeoutMessage)
@@ -62,6 +80,7 @@ YtDlpResult YtDlpRunner::run(const QStringList& arguments, int timeoutMs, const 
     YtDlpResult result;
 
     const QString cache = cacheDir();
+    pruneChallengeCache(cache + QStringLiteral("/yt-dlp"));
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     environment.insert(QStringLiteral("DENO_DIR"), cache + QStringLiteral("/deno"));
     environment.insert(QStringLiteral("DENO_NO_UPDATE_CHECK"), QStringLiteral("1"));
