@@ -3486,6 +3486,19 @@ ApplicationWindow {
                             }
                         }
 
+                        // Follow the channel of what is playing.
+                        AccentButton {
+                            Layout.fillWidth: true
+                            visible: canSubscribe(loadedResult)
+                            implicitHeight: 40
+                            primary: false
+                            font.pixelSize: 14
+                            glyph: isSubscribedTo(loadedResult) ? "\u2713" : "\u2665"
+                            text: (isSubscribedTo(loadedResult) ? "Subscribed: " : "Subscribe to ")
+                                + channelLabel(loadedResult)
+                            onClicked: toggleSubscription(loadedResult)
+                        }
+
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: space2
@@ -3979,6 +3992,16 @@ ApplicationWindow {
                     title: video.title, author: video.author || "",
                     thumbnailUrl: video.thumbnailUrl || "" })
                 loadedTitle = video.title
+            }
+            // History entries and opened links carry no channel: take the
+            // YouTube channel from the extraction so the player can subscribe.
+            // (Other services' yt-dlp IDs differ from their subscription IDs.)
+            if (loadedResult && !loadedResult.channelId && video.channelId
+                    && video.id === loadedResult.id && mediaService(loadedResult) === "youtube") {
+                loadedResult = Object.assign({}, loadedResult, {
+                    channelId: video.channelId,
+                    channelName: loadedResult.channelName || video.author || "",
+                    channelUrl: "https://www.youtube.com/channel/" + video.channelId })
             }
         }
         function onFeedResultsChanged() { searchResults = foopipeApp.feedResults }

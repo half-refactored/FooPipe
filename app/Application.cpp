@@ -328,6 +328,7 @@ QVariantMap FooPipeApplication::extractVideo(const QString& serviceId, const QSt
         result.insert(QStringLiteral("id"), video.id);
         result.insert(QStringLiteral("title"), video.title);
         result.insert(QStringLiteral("author"), video.author);
+        result.insert(QStringLiteral("channelId"), video.channelId);
         result.insert(QStringLiteral("durationSeconds"), video.durationSeconds);
         result.insert(QStringLiteral("thumbnailUrl"), video.thumbnailUrl.toString());
 
