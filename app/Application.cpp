@@ -1118,7 +1118,8 @@ QVariantMap FooPipeApplication::mediaForUrl(const QString& link) const
     if (m_youTubeService.canHandleUrl(text)) {
         serviceId = QStringLiteral("youtube");
         const QUrlQuery query(url);
-        const QStringList parts = url.path().split(QLatin1Char('/'), Qt::SkipEmptyParts);
+        QStringList parts = url.path().split(QLatin1Char('/'));
+        parts.removeAll(QString()); // (Qt::SkipEmptyParts is missing in the click image's Qt)
         if (host.endsWith(QStringLiteral("youtu.be")) && !parts.isEmpty()) {
             id = parts.first();
         } else if (query.hasQueryItem(QStringLiteral("v"))) {
