@@ -1,3 +1,4 @@
+#include <QDateTime>
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
@@ -33,6 +34,8 @@ private slots:
     void parsesMediaCccConference();
     void parsesSoundCloudUserFeed();
     void parsesBandcampDiscography();
+    void parsesYouTubeChannelTab();
+    void undatedItemsCountAsNewOnlyLater();
     void searchResultsCarryTheChannel();
     void storesItemsAndTrimsPerChannel();
     void unsubscribeRemovesItems();
@@ -148,6 +151,59 @@ void SubscriptionFeedsTest::parsesBandcampDiscography()
     // The ID is enough to play it.
     QCOMPARE(BandcampService::albumDetailsUrl(first.id).toString(),
              QStringLiteral("https://bandcamp.com/api/mobile/24/tralbum_details?band_id=203035041&tralbum_id=3962118479&tralbum_type=a"));
+}
+
+void SubscriptionFeedsTest::parsesYouTubeChannelTab()
+{
+    using namespace foopipe::subs;
+    QVERIFY(youTubeChannelTabArguments(QStringLiteral("UC1")).last().endsWith(QStringLiteral("/channel/UC1/videos")));
+    QList<SearchResult> items;
+    QVERIFY(parseYouTubeChannelTab(fixture(QStringLiteral("youtube_channel_tab_fixture.json")),
+                                   QStringLiteral("UC_x5XG1OV2P6uZZ5FSM9Ttw"), items));
+    QCOMPARE(items.size(), 3);
+    const SearchResult& first = items.first();
+    QCOMPARE(first.id, QStringLiteral("2wvRG12xP1c"));
+    QCOMPARE(first.url.toString(), QStringLiteral("https://www.youtube.com/watch?v=2wvRG12xP1c"));
+    QCOMPARE(first.durationSeconds, 294);
+    QCOMPARE(first.channelId, QStringLiteral("UC_x5XG1OV2P6uZZ5FSM9Ttw"));
+    QCOMPARE(first.channelName, QStringLiteral("Google for Developers"));
+    QVERIFY(first.thumbnailUrl.toString().startsWith(QStringLiteral("https://i.ytimg.com/vi/2wvRG12xP1c/")));
+    QCOMPARE(first.publishedAt, qint64(0));
+}
+
+void SubscriptionFeedsTest::undatedItemsCountAsNewOnlyLater()
+{
+    QTemporaryDir dir;
+    DatabaseManager db;
+    QVERIFY(db.open(dir.filePath(QStringLiteral("subs.db"))));
+    QVERIFY(db.addSubscription(QStringLiteral("youtube"), QStringLiteral("UC1"), QStringLiteral("One")));
+    auto undated = [](const QString& id) {
+        QVariantMap item;
+        item.insert(QStringLiteral("mediaId"), id);
+        item.insert(QStringLiteral("title"), id);
+        item.insert(QStringLiteral("undated"), true);
+        return QVariant(item);
+    };
+    // First fetch (newest first): no dates, channel order kept.
+    QVERIFY(db.storeSubscriptionItems(QStringLiteral("youtube"), QStringLiteral("UC1"),
+                                      {undated(QStringLiteral("v3")), undated(QStringLiteral("v2")), undated(QStringLiteral("v1"))}));
+    QVariantList stored = db.subscriptionItems();
+    QCOMPARE(stored.size(), 3);
+    QCOMPARE(stored.at(0).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("v3"));
+    QCOMPARE(stored.at(2).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("v1"));
+    for (const QVariant& item : stored) {
+        QCOMPARE(item.toMap().value(QStringLiteral("publishedAt")).toLongLong(), qint64(0));
+    }
+    // Later fetch: the unknown video is new (published now), known ones keep 0.
+    const qint64 before = QDateTime::currentSecsSinceEpoch();
+    QVERIFY(db.storeSubscriptionItems(QStringLiteral("youtube"), QStringLiteral("UC1"),
+                                      {undated(QStringLiteral("v4")), undated(QStringLiteral("v3")), undated(QStringLiteral("v2"))}));
+    stored = db.subscriptionItems();
+    QCOMPARE(stored.size(), 4);
+    QCOMPARE(stored.at(0).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("v4"));
+    QVERIFY(stored.at(0).toMap().value(QStringLiteral("publishedAt")).toLongLong() >= before);
+    QCOMPARE(stored.at(1).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("v3"));
+    QCOMPARE(stored.at(1).toMap().value(QStringLiteral("publishedAt")).toLongLong(), qint64(0));
 }
 
 void SubscriptionFeedsTest::searchResultsCarryTheChannel()

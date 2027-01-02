@@ -14,6 +14,13 @@ new videos.
 | SoundCloud | an artist (user) | numeric user ID (yt-dlp's `uploader_id`) | `https://feeds.soundcloud.com/users/soundcloud:users:<id>/sounds.rss` (public RSS, newest tracks) |
 | Bandcamp | an artist or label | numeric band ID | `https://bandcamp.com/api/mobile/24/band_details?band_id=<id>` (app API, discography with release dates; newest 15) |
 
+YouTube's RSS server sometimes answers a whole network with 503 (seen on
+2027-01-02 on a mobile connection: every channel, while youtube.com itself
+worked). Then FooPipe reads the channel's videos tab with yt-dlp
+(`--flat-playlist`, newest 15). That list has no dates: on a channel's
+first fetch the videos get none (they keep the channel's order); later, a
+video not seen before counts as published at the time it was found.
+
 Bandcamp's web pages show scripts a bot check ("Client Challenge"), so
 FooPipe uses Bandcamp's app API for search (`fuzzysearch/2/app_autocomplete`),
 the discography and playback (`mobile/24/tralbum_details`, whose tracks have
