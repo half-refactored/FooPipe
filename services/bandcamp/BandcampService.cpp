@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QUrl>
 #include <QUrlQuery>
+#include <QVariant>
 
 #include "core/extraction/ParsingUtils.h"
 

@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QUrlQuery>
+#include <QVariant>
 #include <QXmlStreamReader>
 #include <algorithm>
 
