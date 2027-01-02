@@ -93,11 +93,12 @@ exist. `core/extraction/YtDlpRunner` prefers the bundled copies and keeps the
 yt-dlp and Deno caches in `~/.cache/foopipe.half-refactored`. The click grows to about
 80 MB compressed (about 180 MB installed).
 
-**Speed on the Pixel 3a XL:** opening a YouTube video takes about **18 s**.
-About 10 s of that is Deno running YouTube's player script, which yt-dlp
-cannot cache across videos. Search results take a few seconds. A faster path
-(android_vr, ~7 s) would need a small local HTTP proxy that re-requests the
-stream in bounded ranges for media-hub (see §2.4).
+**Speed:** FooPipe's bundled yt-dlp plugin (`yt-dlp-plugins/`) keeps YouTube's
+preprocessed player between videos, so Deno needs about 2.5 s instead of
+about 7 s; a YouTube extraction takes about 6.5 s on the OnePlus Nord N100.
+A video selected for 1.5 s is fetched in the background, so Play often
+starts at once. The faster `android_vr` client now needs a PO token and
+is not an option.
 
 ## 4. Building on the phone itself
 

@@ -210,9 +210,9 @@ bool YouTubeService::extractMediaUrl(const QString& mediaUrl, Video& video, QStr
         QStringLiteral("--no-playlist"),
     };
 
-    // Note: do not use the faster android_vr client here. Its stream URLs only
-    // answer bounded byte ranges; media-hub's GStreamer source requests the whole
-    // file and gets HTTP 403, so nothing plays.
+    // Note: do not use the faster android_vr client here. Its stream URLs need
+    // a GVS PO token (since 2026) and answer HTTP 403 without one; before that
+    // they only answered bounded byte ranges, which media-hub doesn't send.
     if (canHandleUrl(mediaUrl)) {
         // FooPipe plays progressive streams only; skipping the HLS manifest saves ~2 s.
         arguments << QStringLiteral("--extractor-args") << QStringLiteral("youtube:skip=hls");
