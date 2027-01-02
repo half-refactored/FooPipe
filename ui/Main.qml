@@ -534,6 +534,28 @@ ApplicationWindow {
         return path.length > 1 && source.endsWith(path)
     }
 
+    // True while the source is a sound-only stream or file: VideoOutput then
+    // keeps the previous video's last frame (flipped, #41), so the player
+    // covers it with the thumbnail.
+    function isAudioOnlySource(source) {
+        if (!source)
+            return false
+        if (/\.(m4a|mp3|opus|ogg|oga|aac|flac|wav|weba)$/i.test(source.split("?")[0]))
+            return true
+        if (source.indexOf("file:") === 0)
+            return false
+        const videoStreams = foopipeApp.extractedVideo.videoStreams || []
+        for (let i = 0; i < videoStreams.length; ++i)
+            if (isPlayingStream(source, videoStreams[i].url))
+                return false
+        const audioStreams = foopipeApp.extractedVideo.audioStreams || []
+        for (let j = 0; j < audioStreams.length; ++j)
+            if (isPlayingStream(source, audioStreams[j].url))
+                return true
+        return false
+    }
+    readonly property bool playingAudioOnly: isAudioOnlySource(foopipeApp.playbackSource.toString())
+
     function playbackDetails() {
         const source = foopipeApp.playbackSource.toString()
         const videoStreams = foopipeApp.extractedVideo.videoStreams || []
@@ -3098,6 +3120,33 @@ ApplicationWindow {
                         anchors.fill: parent
                         source: mediaPlayer
                         fillMode: VideoOutput.PreserveAspectFit
+                    }
+
+                    // Sound only: cover the old video's last frame, which
+                    // VideoOutput keeps showing (#41). VideoOutput itself stays.
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: parent.radius
+                        z: 2
+                        color: "#000000"
+                        visible: playingAudioOnly
+                        Image {
+                            anchors.fill: parent
+                            source: loadedThumbnail
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: space3
+                            text: "♪ Audio only"
+                            color: "#ffffff"
+                            style: Text.Outline
+                            styleColor: "#000000"
+                            font.pixelSize: 14
+                            font.bold: true
+                        }
                     }
 
                     // Getting a YouTube stream takes 15-20 s on a phone; say so on
