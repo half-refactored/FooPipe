@@ -19,10 +19,15 @@ struct YtDlpResult
 //   <app dir>/deno            (JS runtime yt-dlp needs for full YouTube support)
 // When no bundled build exists (desktop development), "yt-dlp" from PATH is used.
 // Caches are kept under the app's own writable cache directory.
+// <app dir>/yt-dlp-plugins holds FooPipe's yt-dlp plugin that keeps the
+// preprocessed YouTube player between runs (#24).
 class YtDlpRunner
 {
 public:
     static QString program();
     static QStringList baseArguments();
+    // Deletes all but the `keep` newest cached players in yt-dlp's
+    // challenge-solver cache (about 5 MB each).
+    static void pruneChallengeCache(const QString& ytDlpCacheDir, int keep = 2);
     static YtDlpResult run(const QStringList& arguments, int timeoutMs, const QString& timeoutMessage);
 };

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **YouTube starts faster:** yt-dlp keeps YouTube's preprocessed player
+  between videos (a small bundled yt-dlp plugin switches on its cache;
+  FooPipe keeps the two newest, about 5 MB each). Extraction on the N100
+  from about 11 s to about 6.5 s; tablet, Play to picture from about 50 s to
+  16 s, and at once when the video was selected a moment earlier (#24).
+- Audio-only playback shows the thumbnail instead of the previous video's
+  last frame (#41).
 - **Faster start:** a video selected for 1.5 s already has its stream
   fetched in the background, so Play starts right away (tablet: 9 s instead
   of about 50 s) (#54).

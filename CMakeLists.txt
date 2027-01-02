@@ -291,6 +291,11 @@ install(FILES LICENSE THIRD_PARTY_NOTICES.md PRIVACY.md
     DESTINATION licenses
 )
 
+# FooPipe's yt-dlp plugin (#24), next to the binary: installed into the click
+# and copied into the build folder for desktop runs.
+install(DIRECTORY yt-dlp-plugins DESTINATION .)
+file(COPY yt-dlp-plugins DESTINATION "${CMAKE_BINARY_DIR}")
+
 # Optional bundled extractor for Ubuntu Touch (the sandbox cannot run system programs).
 # Put the official standalone yt-dlp build in bundle/yt-dlp/ (executable named yt-dlp)
 # and the deno binary in bundle/deno; see docs/BUILDING.md.
