@@ -88,6 +88,10 @@ public:
     // Fetch a selected video's streams in the background, so Play starts
     // faster (#54). Only the latest selection is kept.
     Q_INVOKABLE void prefetchMedia(const QString& serviceId, const QString& mediaId, const QString& mediaUrl);
+    // A YouTube, media.ccc, PeerTube, SoundCloud or Bandcamp link as a
+    // result map (id, url, serviceId, type) to play; empty if not supported
+    // (#57, links opened from other apps).
+    Q_INVOKABLE QVariantMap mediaForUrl(const QString& url) const;
     Q_INVOKABLE void searchAsync(const QString& serviceId, const QString& query, int page = 1);
     Q_INVOKABLE bool addSubscription(const QString& serviceId, const QString& channelId, const QString& name);
     Q_INVOKABLE bool removeSubscription(const QString& serviceId, const QString& channelId);

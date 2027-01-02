@@ -63,6 +63,13 @@ At the end of the list, tap **More results** to load the next page. The new
 results are added below the ones you already have. When the service has
 nothing more, the button says **No more results**.
 
+### Links from other apps
+
+Tap a YouTube or media.ccc.de link in another app (browser, messenger,
+notes) and Ubuntu Touch offers to open it in FooPipe; the video starts
+right away. This works when FooPipe isn't running yet; if it is, close it
+first.
+
 ### Choosing a video
 
 <img src="docs/screenshots/selected.png" width="200" align="right" alt="Selected talk with its card: Play, Download, Playlist">

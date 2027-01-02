@@ -9,7 +9,8 @@
   "hooks": {
     "foopipe": {
       "apparmor": "foopipe.apparmor",
-      "desktop": "foopipe.desktop"
+      "desktop": "foopipe.desktop",
+      "urls": "foopipe.url-dispatcher"
     }
   }
 }

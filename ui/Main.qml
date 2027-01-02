@@ -1115,6 +1115,17 @@ ApplicationWindow {
         }
     }
 
+    // A YouTube/media.ccc/PeerTube… link from another app (#57).
+    function openLink(link) {
+        const media = foopipeApp.mediaForUrl(link)
+        if (!media.id) {
+            showToast("FooPipe can't play this link")
+            return
+        }
+        selectedResult = media
+        playSelected()
+    }
+
     Component.onCompleted: {
         if (previewOptions.width > 0) {
             root.width = previewOptions.width
@@ -1129,6 +1140,8 @@ ApplicationWindow {
             selectedService = "youtube"
         searchInput.text = defaultFeedQuery(selectedService)
         runSearch()
+        if (typeof launchUrl !== "undefined" && launchUrl.length > 0)
+            Qt.callLater(openLink, launchUrl)
     }
 
     // ---------------------------------------------------------------
@@ -3908,7 +3921,17 @@ ApplicationWindow {
 
     Connections {
         target: foopipeApp
-        function onExtractedVideoChanged() { refreshDownloadFormats() }
+        function onExtractedVideoChanged() {
+            refreshDownloadFormats()
+            // A link opened from another app has no title yet (#57).
+            const video = foopipeApp.extractedVideo
+            if (loadedResult && !loadedResult.title && video.title) {
+                loadedResult = Object.assign({}, loadedResult, {
+                    title: video.title, author: video.author || "",
+                    thumbnailUrl: video.thumbnailUrl || "" })
+                loadedTitle = video.title
+            }
+        }
         function onFeedResultsChanged() { searchResults = foopipeApp.feedResults }
         function onWorkInProgressChanged() {
             // Extraction ended without a stream: nothing will start playing.

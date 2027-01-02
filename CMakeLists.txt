@@ -280,6 +280,9 @@ install(TARGETS FooPipe RUNTIME DESTINATION .)
 install(FILES manifest.json foopipe.apparmor foopipe.desktop
     DESTINATION .
 )
+install(FILES foopipe.url-dispatcher
+    DESTINATION .
+)
 install(FILES assets/foopipe.svg
     DESTINATION assets
 )

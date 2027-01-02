@@ -1104,6 +1104,50 @@ void FooPipeApplication::playMediaAsync(const QString& serviceId, const QString&
     }).detach();
 }
 
+QVariantMap FooPipeApplication::mediaForUrl(const QString& link) const
+{
+    QVariantMap media;
+    const QUrl url(link.trimmed());
+    if (!url.isValid() || (url.scheme() != QStringLiteral("https") && url.scheme() != QStringLiteral("http"))) {
+        return media;
+    }
+    const QString text = url.toString();
+    const QString host = url.host().toLower();
+    QString serviceId;
+    QString id = text;
+    if (m_youTubeService.canHandleUrl(text)) {
+        serviceId = QStringLiteral("youtube");
+        const QUrlQuery query(url);
+        const QStringList parts = url.path().split(QLatin1Char('/'), Qt::SkipEmptyParts);
+        if (host.endsWith(QStringLiteral("youtu.be")) && !parts.isEmpty()) {
+            id = parts.first();
+        } else if (query.hasQueryItem(QStringLiteral("v"))) {
+            id = query.queryItemValue(QStringLiteral("v"));
+        } else if (parts.size() >= 2 && (parts.first() == QStringLiteral("shorts")
+                   || parts.first() == QStringLiteral("embed") || parts.first() == QStringLiteral("live"))) {
+            id = parts.at(1);
+        } else {
+            return media; // channel or playlist pages are not single videos
+        }
+    } else if (m_mediaCccService.canHandleUrl(text)) {
+        serviceId = QStringLiteral("mediaccc");
+    } else if (m_soundCloudService.canHandleUrl(text)) {
+        serviceId = QStringLiteral("soundcloud");
+    } else if (m_bandcampService.canHandleUrl(text)) {
+        serviceId = QStringLiteral("bandcamp");
+    } else if (url.path().startsWith(QStringLiteral("/w/")) || url.path().startsWith(QStringLiteral("/videos/watch/"))) {
+        serviceId = QStringLiteral("peertube");
+    } else {
+        return media;
+    }
+    media.insert(QStringLiteral("id"), id);
+    media.insert(QStringLiteral("url"), text);
+    media.insert(QStringLiteral("serviceId"), serviceId);
+    media.insert(QStringLiteral("type"), QStringLiteral("video"));
+    media.insert(QStringLiteral("title"), QString());
+    return media;
+}
+
 void FooPipeApplication::prefetchMedia(const QString& serviceId, const QString& mediaId, const QString& mediaUrl)
 {
     const QString extractionTarget = mediaUrl.isEmpty() ? mediaId : mediaUrl;
