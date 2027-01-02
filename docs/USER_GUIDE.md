@@ -232,11 +232,11 @@ Follow a channel and see its new videos in one place – without an account.
 | YouTube | the channel |
 | PeerTube | the video channel |
 | media.ccc.de | the conference (e.g. NooK 2026, 39C3) |
+| SoundCloud | the artist (their new tracks) |
+| Bandcamp | the artist or label (their new albums and tracks) |
 
-SoundCloud and Bandcamp can't be followed yet.
-
-**Subscribe:** select a video and tap **♥ Subscribe to …** on its card (or
-in the player). Tap **✓ Subscribed: …** again to unsubscribe.
+**Subscribe:** select a video or track and tap **♥ Subscribe to …** on its
+card, or on the player page while it plays. Tap **✓ Subscribed: …** again to unsubscribe.
 
 **The Subscriptions page** shows the latest videos of all channels, newest
 first. Videos you haven't seen yet have a **NEW** badge, and the number of
@@ -322,7 +322,8 @@ In the search field the keys type as usual.
 - **YouTube changes often.** If videos stop playing for everyone, FooPipe
   needs a newer built-in copy of yt-dlp, the tool that finds the video
   addresses. That comes with an app update.
-- **Subscriptions** can't be added from the app yet.
+- **Bandcamp albums** play their first track; choose another track in the
+  Download dialog to save it.
 - **Privacy:** FooPipe talks directly to the services. History, playlists and
   downloads stay on the phone and are removed when you uninstall FooPipe.
   Details: [PRIVACY.md](../PRIVACY.md).

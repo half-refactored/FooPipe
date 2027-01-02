@@ -14,8 +14,8 @@ between:
 | YouTube / YouTube Music (`youtube.com`, `googlevideo.com`) | search, open the feed, play or download |
 | PeerTube (the instance you pick) | search or play |
 | media.ccc.de (`api.media.ccc.de`, `cdn.media.ccc.de` and its mirrors) | search or play talks |
-| SoundCloud | search or play |
-| Bandcamp | search or play |
+| SoundCloud (`soundcloud.com`, `feeds.soundcloud.com`) | search, play or refresh subscriptions |
+| Bandcamp (`bandcamp.com` app API, `bcbits.com`) | search, play or refresh subscriptions |
 
 Before a media.ccc.de talk plays, FooPipe asks the CDN for a mirror and checks
 that the mirror answers (one tiny request, #58).
@@ -26,8 +26,9 @@ sends no account data or cookies from other apps.
 
 **Subscriptions:** to find new videos, FooPipe asks each subscribed
 channel's service directly – YouTube's public channel feed
-(`youtube.com/feeds/videos.xml`), the PeerTube instance of the channel, or
-media.ccc.de's conference API. This happens when FooPipe starts (at most
+(`youtube.com/feeds/videos.xml`), the PeerTube instance of the channel,
+media.ccc.de's conference API, the SoundCloud artist's public RSS feed
+(`feeds.soundcloud.com`) or Bandcamp's artist details (`bandcamp.com/api`). This happens when FooPipe starts (at most
 once an hour), when you open the Subscriptions page and when you tap ↻. The
 list of your subscriptions stays on the device; no account is used.
 

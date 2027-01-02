@@ -4,8 +4,10 @@
 
 #include "core/database/DatabaseManager.h"
 #include "core/subscriptions/SubscriptionFeeds.h"
+#include "services/bandcamp/BandcampService.h"
 #include "services/mediaccc/MediaCCCService.h"
 #include "services/peertube/PeerTubeService.h"
+#include "services/soundcloud/SoundCloudService.h"
 #include "services/youtube/YouTubeService.h"
 
 namespace
@@ -29,6 +31,8 @@ private slots:
     void parsesYouTubeAtomFeed();
     void parsesPeerTubeChannelVideos();
     void parsesMediaCccConference();
+    void parsesSoundCloudUserFeed();
+    void parsesBandcampDiscography();
     void searchResultsCarryTheChannel();
     void storesItemsAndTrimsPerChannel();
     void unsubscribeRemovesItems();
@@ -44,10 +48,18 @@ void SubscriptionFeedsTest::feedUrls()
     QCOMPARE(feedUrl(QStringLiteral("mediaccc"), QStringLiteral("nook26")).toString(),
              QStringLiteral("https://api.media.ccc.de/public/conferences/nook26"));
     QVERIFY(feedUrl(QStringLiteral("peertube"), QStringLiteral("no-host")).isEmpty());
+    QCOMPARE(feedUrl(QStringLiteral("soundcloud"), QStringLiteral("1647047558")).toString(),
+             QStringLiteral("https://feeds.soundcloud.com/users/soundcloud:users:1647047558/sounds.rss"));
+    QCOMPARE(feedUrl(QStringLiteral("bandcamp"), QStringLiteral("203035041")).toString(),
+             QStringLiteral("https://bandcamp.com/api/mobile/24/band_details?band_id=203035041"));
+    // Only numeric IDs: a user name or page would give a wrong feed.
     QVERIFY(feedUrl(QStringLiteral("soundcloud"), QStringLiteral("someone")).isEmpty());
+    QVERIFY(feedUrl(QStringLiteral("bandcamp"), QStringLiteral("music.example.com")).isEmpty());
     QVERIFY(feedUrl(QStringLiteral("youtube"), QString()).isEmpty());
-    QVERIFY(supportsSubscriptions(QStringLiteral("mediaccc")));
-    QVERIFY(!supportsSubscriptions(QStringLiteral("bandcamp")));
+    for (const char* service : {"youtube", "peertube", "mediaccc", "soundcloud", "bandcamp"}) {
+        QVERIFY2(supportsSubscriptions(QString::fromLatin1(service)), service);
+    }
+    QVERIFY(!supportsSubscriptions(QStringLiteral("youtube_music")));
 }
 
 void SubscriptionFeedsTest::parsesYouTubeAtomFeed()
@@ -94,6 +106,50 @@ void SubscriptionFeedsTest::parsesMediaCccConference()
     QVERIFY(items.first().publishedAt > 0);
 }
 
+void SubscriptionFeedsTest::parsesSoundCloudUserFeed()
+{
+    QList<SearchResult> items;
+    QVERIFY(foopipe::subs::parseFeed(QStringLiteral("soundcloud"), QStringLiteral("1647047558"),
+                                     fixture(QStringLiteral("soundcloud_user_feed_fixture.xml")), items));
+    QCOMPARE(items.size(), 2);
+    const SearchResult& first = items.first();
+    QCOMPARE(first.id, QStringLiteral("2447986227"));
+    QCOMPARE(first.type, QStringLiteral("track"));
+    QCOMPARE(first.author, QStringLiteral("ngnguyenanh"));
+    QCOMPARE(first.channelId, QStringLiteral("1647047558"));
+    QCOMPARE(first.channelName, QStringLiteral("ngnguyenanh"));
+    QCOMPARE(first.channelUrl, QStringLiteral("https://soundcloud.com/ngnguyenanh"));
+    QVERIFY(first.url.toString().startsWith(QStringLiteral("https://soundcloud.com/ngnguyenanh/")));
+    QCOMPARE(first.durationSeconds, 20 * 60 + 1);
+    QVERIFY(first.thumbnailUrl.toString().startsWith(QStringLiteral("https://i1.sndcdn.com/")));
+    // Tue, 01 Dec 2026 08:50:31 +0000
+    QCOMPARE(first.publishedAt, foopipe::subs::parseTimestamp(QStringLiteral("2026-12-01T08:50:31Z")));
+    QCOMPARE(items.at(1).durationSeconds, 4 * 60 + 47);
+}
+
+void SubscriptionFeedsTest::parsesBandcampDiscography()
+{
+    QList<SearchResult> items;
+    QVERIFY(foopipe::subs::parseFeed(QStringLiteral("bandcamp"), QStringLiteral("203035041"),
+                                     fixture(QStringLiteral("bandcamp_band_details_fixture.json")), items));
+    QCOMPARE(items.size(), 3);
+    // Newest first, although the API listed "Javelin" (2023) first.
+    QCOMPARE(items.at(0).title, QStringLiteral("Worst Christmas Ever!"));
+    QCOMPARE(items.at(2).title, QStringLiteral("Javelin"));
+    const SearchResult& first = items.first();
+    QCOMPARE(first.id, QStringLiteral("bandcamp:a:203035041:3962118479"));
+    QCOMPARE(first.type, QStringLiteral("album"));
+    QCOMPARE(first.author, QStringLiteral("Sufjan Stevens"));
+    QCOMPARE(first.channelId, QStringLiteral("203035041"));
+    QCOMPARE(first.channelName, QStringLiteral("Sufjan Stevens"));
+    QCOMPARE(first.url.toString(), QStringLiteral("https://music.sufjan.com"));
+    QCOMPARE(first.thumbnailUrl.toString(), QStringLiteral("https://f4.bcbits.com/img/a3187633425_2.jpg"));
+    QCOMPARE(first.publishedAt, foopipe::subs::parseTimestamp(QStringLiteral("2026-11-06T00:00:00Z")));
+    // The ID is enough to play it.
+    QCOMPARE(BandcampService::albumDetailsUrl(first.id).toString(),
+             QStringLiteral("https://bandcamp.com/api/mobile/24/tralbum_details?band_id=203035041&tralbum_id=3962118479&tralbum_type=a"));
+}
+
 void SubscriptionFeedsTest::searchResultsCarryTheChannel()
 {
     QList<SearchResult> results;
@@ -127,6 +183,22 @@ void SubscriptionFeedsTest::searchResultsCarryTheChannel()
     QVERIFY(mediaCcc.parseSearch(mediaCccJson, results));
     QCOMPARE(results.first().channelId, QStringLiteral("nook26"));
     QCOMPARE(results.first().channelName, QStringLiteral("NooK 2026"));
+
+    const QByteArray soundCloudJson =
+        "{\"entries\":[{\"id\":\"2444399448\",\"title\":\"Track\",\"uploader\":\"Someone\","
+        "\"uploader_id\":\"1647047558\",\"uploader_url\":\"https://soundcloud.com/someone\","
+        "\"webpage_url\":\"https://soundcloud.com/someone/track\"}]}";
+    SoundCloudService soundCloud;
+    QVERIFY(soundCloud.parseSearch(soundCloudJson, results));
+    QCOMPARE(results.first().channelId, QStringLiteral("1647047558"));
+    QCOMPARE(results.first().channelName, QStringLiteral("Someone"));
+    QCOMPARE(results.first().channelUrl, QStringLiteral("https://soundcloud.com/someone"));
+
+    BandcampService bandcamp;
+    QVERIFY(bandcamp.parseSearch(fixture(QStringLiteral("bandcamp_search_fixture.json")), results));
+    QCOMPARE(results.first().channelId, QStringLiteral("203035041"));
+    QCOMPARE(results.first().channelName, QStringLiteral("Sufjan Stevens"));
+    QCOMPARE(results.first().channelUrl, QStringLiteral("https://music.sufjan.com"));
 }
 
 void SubscriptionFeedsTest::storesItemsAndTrimsPerChannel()

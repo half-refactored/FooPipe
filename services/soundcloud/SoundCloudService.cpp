@@ -146,6 +146,15 @@ bool SoundCloudService::parseSearch(const QByteArray& payload, QList<SearchResul
         searchResult.durationSeconds = ytDlpResults
             ? static_cast<int>(object.value(QStringLiteral("duration")).toDouble())
             : object.value(QStringLiteral("duration")).toInt() / 1000;
+        // Subscriptions: the uploader's numeric user ID (RSS feed per user).
+        const QJsonObject user = object.value(QStringLiteral("user")).toObject();
+        searchResult.channelId = ytDlpResults
+            ? object.value(QStringLiteral("uploader_id")).toVariant().toString()
+            : user.value(QStringLiteral("id")).toVariant().toString();
+        searchResult.channelName = searchResult.author;
+        searchResult.channelUrl = ytDlpResults
+            ? object.value(QStringLiteral("uploader_url")).toString()
+            : user.value(QStringLiteral("permalink_url")).toString();
         results.append(searchResult);
     }
 

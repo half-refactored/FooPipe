@@ -4000,15 +4000,16 @@ ApplicationWindow {
                     thumbnailUrl: video.thumbnailUrl || "" })
                 loadedTitle = video.title
             }
-            // History entries and opened links carry no channel: take the
-            // YouTube channel from the extraction so the player can subscribe.
-            // (Other services' yt-dlp IDs differ from their subscription IDs.)
+            // History entries and opened links carry no channel: take it from
+            // the extraction so the player can subscribe. Only YouTube and
+            // Bandcamp give the same ID that subscriptions use.
+            const service = loadedResult ? mediaService(loadedResult) : ""
             if (loadedResult && !loadedResult.channelId && video.channelId
-                    && video.id === loadedResult.id && mediaService(loadedResult) === "youtube") {
+                    && video.id === loadedResult.id && (service === "youtube" || service === "bandcamp")) {
                 loadedResult = Object.assign({}, loadedResult, {
                     channelId: video.channelId,
                     channelName: loadedResult.channelName || video.author || "",
-                    channelUrl: "https://www.youtube.com/channel/" + video.channelId })
+                    channelUrl: service === "youtube" ? "https://www.youtube.com/channel/" + video.channelId : "" })
             }
         }
         function onFeedResultsChanged() { searchResults = foopipeApp.feedResults }

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Subscribe to SoundCloud and Bandcamp artists:** all five services can
+  now be followed. SoundCloud uses the artist's public RSS feed, Bandcamp
+  its app API (discography with release dates).
+- **Bandcamp works again:** Bandcamp's web pages show scripts a bot check,
+  so search returned nothing and albums didn't play. Search, playback and
+  subscriptions now use Bandcamp's app API; albums play their first track.
 - **Subscribe from the player:** the player page has a "Subscribe to
   <channel>" button next to Playlist and Download. Videos started from
   history or from a link get their YouTube channel from the extraction.

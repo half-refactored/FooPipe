@@ -10,6 +10,9 @@ class BandcampServiceTest : public QObject
 
 private slots:
     void parseAlbumFixture();
+    void parseAppApiAlbum();
+    void parseAppApiSearch();
+    void mediaIds();
 };
 
 void BandcampServiceTest::parseAlbumFixture()
@@ -29,6 +32,61 @@ void BandcampServiceTest::parseAlbumFixture()
     QVERIFY(!video.audioStreams.isEmpty());
     QCOMPARE(video.audioStreams.first().title, QStringLiteral("Song A"));
     QCOMPARE(video.audioStreams.first().url, QStringLiteral("https://example.com/song-a.mp3"));
+}
+
+namespace
+{
+QByteArray fixture(const QString& name)
+{
+    QFile file(QStringLiteral(FooPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/") + name);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+}
+
+void BandcampServiceTest::parseAppApiAlbum()
+{
+    BandcampService service;
+    Video video;
+    QVERIFY(service.parseAlbum(fixture(QStringLiteral("bandcamp_tralbum_fixture.json")), video));
+    QCOMPARE(video.title, QStringLiteral("Worst Christmas Ever!"));
+    QCOMPARE(video.author, QStringLiteral("Sufjan Stevens"));
+    QCOMPARE(video.channelId, QStringLiteral("203035041"));
+    QCOMPARE(video.thumbnailUrl.toString(), QStringLiteral("https://f4.bcbits.com/img/a3187633425_2.jpg"));
+    QCOMPARE(video.audioStreams.size(), 2);
+    QCOMPARE(video.audioStreams.first().title, QStringLiteral("Silent Night"));
+    QCOMPARE(video.audioStreams.first().durationSeconds, 146);
+    QVERIFY(video.audioStreams.first().url.startsWith(QStringLiteral("https://bandcamp.com/stream_redirect?enc=mp3-128")));
+}
+
+void BandcampServiceTest::parseAppApiSearch()
+{
+    BandcampService service;
+    QList<SearchResult> results;
+    QVERIFY(service.parseSearch(fixture(QStringLiteral("bandcamp_search_fixture.json")), results));
+    // The artist entry is skipped: two albums and one track remain.
+    QCOMPARE(results.size(), 3);
+    QCOMPARE(results.at(0).id, QStringLiteral("bandcamp:a:203035041:670192006"));
+    QCOMPARE(results.at(0).type, QStringLiteral("album"));
+    QCOMPARE(results.at(0).title, QStringLiteral("All Delighted People EP"));
+    QCOMPARE(results.at(0).author, QStringLiteral("Sufjan Stevens"));
+    // Bandcamp's doubled custom domain is repaired.
+    QCOMPARE(results.at(0).url.toString(), QStringLiteral("https://music.sufjan.com/album/all-delighted-people-ep"));
+    QVERIFY(results.at(0).thumbnailUrl.toString().startsWith(QStringLiteral("https://f4.bcbits.com/img/")));
+    QCOMPARE(results.at(2).type, QStringLiteral("track"));
+    QVERIFY(results.at(2).id.startsWith(QStringLiteral("bandcamp:t:203035041:")));
+}
+
+void BandcampServiceTest::mediaIds()
+{
+    QCOMPARE(BandcampService::mediaId(QStringLiteral("t"), QStringLiteral("1"), QStringLiteral("2")),
+             QStringLiteral("bandcamp:t:1:2"));
+    QCOMPARE(BandcampService::albumDetailsUrl(QStringLiteral("bandcamp:t:1:2")).toString(),
+             QStringLiteral("https://bandcamp.com/api/mobile/24/tralbum_details?band_id=1&tralbum_id=2&tralbum_type=t"));
+    QVERIFY(BandcampService::albumDetailsUrl(QStringLiteral("https://x.bandcamp.com/album/y")).isEmpty());
+    QVERIFY(BandcampService::albumDetailsUrl(QStringLiteral("bandcamp:b:1:2")).isEmpty());
+    QVERIFY(BandcampService::albumDetailsUrl(QStringLiteral("bandcamp:a::2")).isEmpty());
+    QCOMPARE(BandcampService::searchUrl(QStringLiteral("sufjan stevens")).toString(),
+             QStringLiteral("https://bandcamp.com/api/fuzzysearch/2/app_autocomplete?q=sufjan stevens"));
 }
 
 QTEST_MAIN(BandcampServiceTest)
