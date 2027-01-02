@@ -293,7 +293,7 @@ install(FILES LICENSE THIRD_PARTY_NOTICES.md PRIVACY.md
 
 # Optional bundled extractor for Ubuntu Touch (the sandbox cannot run system programs).
 # Put the official standalone yt-dlp build in bundle/yt-dlp/ (executable named yt-dlp)
-# and the deno binary in bundle/deno; see BUILDING.md.
+# and the deno binary in bundle/deno; see docs/BUILDING.md.
 set(FOOPIPE_BUNDLE_DIR "${CMAKE_SOURCE_DIR}/bundle" CACHE PATH "Directory with bundled yt-dlp and deno")
 if(EXISTS "${FOOPIPE_BUNDLE_DIR}/yt-dlp/yt-dlp")
     install(DIRECTORY "${FOOPIPE_BUNDLE_DIR}/yt-dlp" DESTINATION . USE_SOURCE_PERMISSIONS)

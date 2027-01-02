@@ -17,9 +17,9 @@ This guide was written for FooPipe 0.2.2 on a Pixel 3a XL with Ubuntu Touch
   columns. FooPipe follows the system's display scaling.
 
 <p align="center">
-  <img src="docs/screenshots/feed.png" width="200" alt="Feed">
-  <img src="docs/screenshots/player.png" width="200" alt="Player">
-  <img src="docs/screenshots/playlist.png" width="200" alt="Playlist">
+  <img src="screenshots/feed.png" width="200" alt="Feed">
+  <img src="screenshots/player.png" width="200" alt="Player">
+  <img src="screenshots/playlist.png" width="200" alt="Playlist">
 </p>
 
 **Quick start**
@@ -72,7 +72,7 @@ first.
 
 ### Choosing a video
 
-<img src="docs/screenshots/selected.png" width="200" align="right" alt="Selected talk with its card: Play, Download, Playlist">
+<img src="screenshots/selected.png" width="200" align="right" alt="Selected talk with its card: Play, Download, Playlist">
 
 Tap a result to select it. The selected result gets a thick coloured border,
 and a **card** appears at the bottom of the screen with:
@@ -166,7 +166,7 @@ to **✓ Saved**.
 
 ### The Downloads page
 
-<img src="docs/screenshots/downloads.png" width="200" align="right" alt="Downloads page">
+<img src="screenshots/downloads.png" width="200" align="right" alt="Downloads page">
 
 - **Running downloads** show their progress with **Pause**, **Resume**,
   **Retry** (after a failure) and **Cancel**. Cancel removes the half-done
@@ -246,14 +246,14 @@ and a ⚠ if it couldn't be updated last time.
 
 FooPipe checks for new videos when it starts (if the last check is more
 than an hour old), when you open the page (after 15 minutes) and when you
-tap **↻**. It asks each service directly; see [PRIVACY.md](PRIVACY.md).
+tap **↻**. It asks each service directly; see [PRIVACY.md](../PRIVACY.md).
 When you leave the page, everything shown counts as seen.
 
 ---
 
 ## 6. History
 
-<img src="docs/screenshots/library.png" width="200" align="right" alt="Library page">
+<img src="screenshots/library.png" width="200" align="right" alt="Library page">
 
 The **Library** page in the bottom bar shows what you've watched and
 searched.
@@ -325,7 +325,7 @@ In the search field the keys type as usual.
 - **Subscriptions** can't be added from the app yet.
 - **Privacy:** FooPipe talks directly to the services. History, playlists and
   downloads stay on the phone and are removed when you uninstall FooPipe.
-  Details: [PRIVACY.md](PRIVACY.md).
+  Details: [PRIVACY.md](../PRIVACY.md).
 
 ---
 

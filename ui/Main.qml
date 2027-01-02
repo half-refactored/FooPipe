@@ -22,7 +22,7 @@ ApplicationWindow {
     //   compact   < 520        phones
     //   medium    520 – 839    tablets in portrait, small windows
     //   expanded  >= 840       tablets in landscape, desktop monitors
-    // See docs/TABLET_SUPPORT.md.
+    // See docs/UI_DESIGN.md.
     readonly property int compactMaxWidth: 520
     readonly property int expandedMinWidth: 840
     readonly property bool isCompact: width < compactMaxWidth
