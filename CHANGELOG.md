@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Faster start:** a video selected for 1.5 s already has its stream
+  fetched in the background, so Play starts right away (tablet: 9 s instead
+  of about 50 s) (#54).
+- **Keyboard:** Space/K play and pause, ←/→ (J/L) seek 10 s, F full screen,
+  Esc goes back, / or Ctrl+F searches, Ctrl+1…6 switch pages; cards react
+  to the mouse pointer (#22).
+- **Links from other apps:** YouTube and media.ccc.de links open in FooPipe
+  and start playing (#57).
+- Guides moved to `docs/`, older notes to `docs/history/` (#13).
+
 ## 0.2.2
 
 - Without internet, the feed, the player and subscriptions say "No internet
