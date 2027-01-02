@@ -5,6 +5,9 @@
 - **Subscribe from the player:** the player page has a "Subscribe to
   <channel>" button next to Playlist and Download. Videos started from
   history or from a link get their YouTube channel from the extraction.
+- **Selection stays with its list:** a video selected in the feed no longer
+  shows its sheet on the Subscriptions page (and the other way round), also
+  after a visit to the player or Library in between.
 - **YouTube starts faster:** yt-dlp keeps YouTube's preprocessed player
   between videos (a small bundled yt-dlp plugin switches on its cache;
   FooPipe keeps the two newest, about 5 MB each). Extraction on the N100
