@@ -71,7 +71,7 @@ int main(int argc, char* argv[])
     // click package, so use the package name and no organization.
     app.setApplicationName(QStringLiteral("foopipe.half-refactored"));
     app.setApplicationDisplayName(QStringLiteral("FooPipe"));
-    app.setApplicationVersion(QStringLiteral("0.2.2"));
+    app.setApplicationVersion(QStringLiteral("0.2.3"));
 
     FooPipeApplication foopipeApplication;
 
@@ -105,6 +105,16 @@ int main(int argc, char* argv[])
         devOptions.insert(QStringLiteral("select"), qEnvironmentVariableIntValue("FOOPIPE_SELECT_FIRST") == 1);
     }
     engine.rootContext()->setContextProperty(QStringLiteral("devOptions"), devOptions);
+    // A link handed over by the system (url-dispatcher, "Exec=FooPipe %u"):
+    // opened when the UI is ready (#57).
+    QString launchUrl;
+    for (const QString& argument : app.arguments().mid(1)) {
+        if (argument.startsWith(QStringLiteral("http://")) || argument.startsWith(QStringLiteral("https://"))) {
+            launchUrl = argument;
+            break;
+        }
+    }
+    engine.rootContext()->setContextProperty(QStringLiteral("launchUrl"), launchUrl);
 
     engine.load(url);
 

@@ -5,11 +5,12 @@
   "framework": "ubuntu-touch-24.04-1.x",
   "maintainer": "half-refactored <368260538+half-refactored@users.noreply.github.com>",
   "title": "FooPipe",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "hooks": {
     "foopipe": {
       "apparmor": "foopipe.apparmor",
-      "desktop": "foopipe.desktop"
+      "desktop": "foopipe.desktop",
+      "urls": "foopipe.url-dispatcher"
     }
   }
 }

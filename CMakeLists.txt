@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(FooPipe VERSION 0.2.2 LANGUAGES CXX)
+project(FooPipe VERSION 0.2.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -280,6 +280,9 @@ install(TARGETS FooPipe RUNTIME DESTINATION .)
 install(FILES manifest.json foopipe.apparmor foopipe.desktop
     DESTINATION .
 )
+install(FILES foopipe.url-dispatcher
+    DESTINATION .
+)
 install(FILES assets/foopipe.svg
     DESTINATION assets
 )
@@ -288,9 +291,14 @@ install(FILES LICENSE THIRD_PARTY_NOTICES.md PRIVACY.md
     DESTINATION licenses
 )
 
+# FooPipe's yt-dlp plugin (#24), next to the binary: installed into the click
+# and copied into the build folder for desktop runs.
+install(DIRECTORY yt-dlp-plugins DESTINATION .)
+file(COPY yt-dlp-plugins DESTINATION "${CMAKE_BINARY_DIR}")
+
 # Optional bundled extractor for Ubuntu Touch (the sandbox cannot run system programs).
 # Put the official standalone yt-dlp build in bundle/yt-dlp/ (executable named yt-dlp)
-# and the deno binary in bundle/deno; see BUILDING.md.
+# and the deno binary in bundle/deno; see docs/BUILDING.md.
 set(FOOPIPE_BUNDLE_DIR "${CMAKE_SOURCE_DIR}/bundle" CACHE PATH "Directory with bundled yt-dlp and deno")
 if(EXISTS "${FOOPIPE_BUNDLE_DIR}/yt-dlp/yt-dlp")
     install(DIRECTORY "${FOOPIPE_BUNDLE_DIR}/yt-dlp" DESTINATION . USE_SOURCE_PERMISSIONS)

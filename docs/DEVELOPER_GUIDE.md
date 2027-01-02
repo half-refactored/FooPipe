@@ -8,7 +8,7 @@ step-by-step guides for common jobs.
 For using the app, see [USER_GUIDE.md](USER_GUIDE.md). The Ubuntu Touch
 build-and-install reference is in [UBUNTU_TOUCH.md](UBUNTU_TOUCH.md).
 
-Written for FooPipe 0.2.2, tested on a Google Pixel 3a XL (`bonito`, arm64)
+Written for FooPipe 0.2.3, tested on a Google Pixel 3a XL (`bonito`, arm64)
 with Ubuntu Touch 24.04.
 
 ---
@@ -507,8 +507,15 @@ from desktop GStreamer in nine ways:
 
 - Without a JavaScript runtime, yt-dlp only offers audio for YouTube. With
   **Deno** (`--js-runtimes deno:`) it also gets format 18.
-- About 10 s of the 18 s start time is Deno running YouTube's player script.
-  yt-dlp can't cache that across videos.
+- Deno solves YouTube's JS challenges for every video. Most of that is
+  preprocessing the player script, which only changes when YouTube ships a
+  new player. yt-dlp can cache the preprocessed player but has it switched
+  off; `yt-dlp-plugins/foopipe/…/foopipe_challenge_cache.py` switches it on
+  (passed with `--plugin-dirs`), and `YtDlpRunner::pruneChallengeCache` keeps
+  the two newest entries (about 5 MB each). N100: Deno from ~7 s to ~2.5 s.
+- The `android_vr` client (~4 s, no Deno) now needs a GVS PO token; without
+  one its stream URLs answer 403 to every request, bounded ranges included
+  (tested 2027-01-02), so the proxy idea from #24 no longer works.
 - `--flat-playlist` gives a `thumbnails` list, not `thumbnail`;
   `ParsingUtils::ytDlpThumbnail()` picks one.
 - yt-dlp's `protocol` field (`https`, `m3u8_native`, `http_dash_segments`) is
@@ -722,7 +729,7 @@ PlaybackStatus changed to: "playing"
 | Limitation | Why | Possible way forward |
 |---|---|---|
 | 360p only | media-hub plays only progressive streams | Bundle **mpv**/libmpv as a second backend (as GasTube does); it merges DASH and supports speed |
-| ~18 s to start a YouTube video | Deno runs the player script for every video | `android_vr` URLs (~7 s) behind a small local HTTP proxy that re-requests in bounded ranges |
+| 6–16 s to start a YouTube video | yt-dlp start (~2 s), watch page and API (~2 s), Deno (~2.5 s with the player cache) | Prefetch on selection (#54) hides most of it; `android_vr` needs a PO token now |
 | No speed control | media-hub rate fixed at 1.0 | mpv backend |
 | No volume slider | `setVolume` ignored by the aal plugin | Try the session's MPRIS `Volume` over D-Bus |
 | Downloads only inside the app | Sandbox | Export through **Content Hub** |
@@ -740,8 +747,8 @@ PlaybackStatus changed to: "playing"
 |---|---|
 | [USER_GUIDE.md](USER_GUIDE.md) | How to use the app |
 | [UBUNTU_TOUCH.md](UBUNTU_TOUCH.md) | Phone build, install and troubleshooting reference |
-| [ARCHITECTURE.md](ARCHITECTURE.md), [INITIAL_ARCHITECTURE.md](INITIAL_ARCHITECTURE.md) | Original design notes |
+| [ARCHITECTURE.md](ARCHITECTURE.md), [INITIAL_ARCHITECTURE.md](history/INITIAL_ARCHITECTURE.md) | Original design notes |
 | [BUILDING.md](BUILDING.md), [INSTALLATION.md](INSTALLATION.md) | Original build and install notes |
-| [SERVICE_RESEARCH.md](SERVICE_RESEARCH.md), [RESEARCH.md](RESEARCH.md) | Research on the services and NewPipe |
-| [DEPENDENCIES.md](DEPENDENCIES.md), [LICENSING.md](LICENSING.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Dependencies and licences |
-| [CHANGELOG.md](CHANGELOG.md), [TODO.md](TODO.md), [CONTRIBUTING.md](CONTRIBUTING.md) | Project housekeeping |
+| [SERVICE_RESEARCH.md](history/SERVICE_RESEARCH.md), [RESEARCH.md](history/RESEARCH.md) | Research on the services and NewPipe |
+| [DEPENDENCIES.md](DEPENDENCIES.md), [LICENSING.md](LICENSING.md), [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | Dependencies and licences |
+| [CHANGELOG.md](../CHANGELOG.md), [TODO.md](ROADMAP.md), [CONTRIBUTING.md](../CONTRIBUTING.md) | Project housekeeping |

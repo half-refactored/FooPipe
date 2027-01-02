@@ -22,7 +22,7 @@ ApplicationWindow {
     //   compact   < 520        phones
     //   medium    520 – 839    tablets in portrait, small windows
     //   expanded  >= 840       tablets in landscape, desktop monitors
-    // See docs/TABLET_SUPPORT.md.
+    // See docs/UI_DESIGN.md.
     readonly property int compactMaxWidth: 520
     readonly property int expandedMinWidth: 840
     readonly property bool isCompact: width < compactMaxWidth
@@ -213,6 +213,9 @@ ApplicationWindow {
         if (!nearEnd || Date.now() - sourceChangedAt < 3000)
             return
         endHandled = true
+        // An album: its next track first, then autoplay as usual.
+        if (foopipeApp.playTrack(foopipeApp.currentTrack + 1))
+            return
         if (autoplayEnabled && upNext() !== null) {
             playNextAutomatically()
         } else {
@@ -266,6 +269,60 @@ ApplicationWindow {
         loadingMore = true
         foopipeApp.searchAsync(selectedService, feedQuery, feedPage + 1)
     }
+
+    // ---- Keyboard (#22): desktop, convergence, tablets with a keyboard.
+    // Text fields keep their keys (they consume printable keys and arrows).
+    function togglePlayPause() {
+        if (mediaPlayer.source.toString().length === 0)
+            return
+        if (mediaPlayer.playbackState === MediaPlayer.PlayingState)
+            foopipeApp.pausePlayback()
+        else
+            foopipeApp.resumePlayback()
+    }
+    Shortcut { sequences: ["Space", "K"]; enabled: playerBusy || activeView === 6; onActivated: togglePlayPause() }
+    Shortcut { sequences: ["Left", "J"]; enabled: canSeek; onActivated: seekTo(lastPosition - 10000) }
+    Shortcut { sequences: ["Right", "L"]; enabled: canSeek; onActivated: seekTo(lastPosition + 10000) }
+    Shortcut { sequence: "F"; enabled: activeView === 6; onActivated: setPlayerFullScreen(!playerFullScreen) }
+    Shortcut {
+        sequence: "Escape"
+        onActivated: {
+            if (playerFullScreen)
+                setPlayerFullScreen(false)
+            else if (activeView === 6)
+                activeView = 0
+            else if (selectedResult !== null)
+                selectedResult = null
+        }
+    }
+    Shortcut {
+        sequences: ["/", "Ctrl+F"]
+        onActivated: {
+            if (activeView === 6 || activeView > 0)
+                activeView = 0
+            searchInput.forceActiveFocus()
+            searchInput.selectAll()
+        }
+    }
+    Repeater {
+        model: 6
+        delegate: Item {
+            Shortcut { sequence: "Ctrl+" + (index + 1); onActivated: activeView = index }
+        }
+    }
+
+    // Start fetching the selected video's streams if it stays selected for
+    // a moment, so Play starts faster (#54).
+    Timer {
+        id: prefetchTimer
+        interval: 1500
+        onTriggered: {
+            const result = selectedResult
+            if (result && !result.local && !selectedIsLoaded)
+                foopipeApp.prefetchMedia(mediaService(result), result.id, result.url || "")
+        }
+    }
+    onSelectedResultChanged: prefetchTimer.restart()
 
     function selectResult(result) {
         selectedResult = result
@@ -479,6 +536,28 @@ ApplicationWindow {
         const path = pathStart > 0 ? streamUrl.substring(pathStart) : ""
         return path.length > 1 && source.endsWith(path)
     }
+
+    // True while the source is a sound-only stream or file: VideoOutput then
+    // keeps the previous video's last frame (flipped, #41), so the player
+    // covers it with the thumbnail.
+    function isAudioOnlySource(source) {
+        if (!source)
+            return false
+        if (/\.(m4a|mp3|opus|ogg|oga|aac|flac|wav|weba)$/i.test(source.split("?")[0]))
+            return true
+        if (source.indexOf("file:") === 0)
+            return false
+        const videoStreams = foopipeApp.extractedVideo.videoStreams || []
+        for (let i = 0; i < videoStreams.length; ++i)
+            if (isPlayingStream(source, videoStreams[i].url))
+                return false
+        const audioStreams = foopipeApp.extractedVideo.audioStreams || []
+        for (let j = 0; j < audioStreams.length; ++j)
+            if (isPlayingStream(source, audioStreams[j].url))
+                return true
+        return false
+    }
+    readonly property bool playingAudioOnly: isAudioOnlySource(foopipeApp.playbackSource.toString())
 
     function playbackDetails() {
         const source = foopipeApp.playbackSource.toString()
@@ -767,6 +846,9 @@ ApplicationWindow {
     // Bumped when subscriptions change, so isSubscribedTo() re-evaluates.
     property int subscriptionsRevision: 0
     property int previousView: 0
+    // The last list page (0 feed, 2 subscriptions) the user was on; the
+    // selection belongs to it, even across a visit to the player or Library.
+    property int lastListView: 0
     readonly property var selectedChannel: {
         if (subscriptionFilter.length === 0)
             return null
@@ -839,9 +921,13 @@ ApplicationWindow {
             foopipeApp.markSubscriptionsSeen()
         if (activeView === 2)
             foopipeApp.refreshSubscriptions(false)
-        // The selection belongs to the list it was made in.
-        if ((previousView === 0 && activeView === 2) || (previousView === 2 && activeView === 0))
-            selectedResult = null
+        // The selection belongs to the list it was made in, also when the
+        // user went through another page (player, Library) in between.
+        if (activeView === 0 || activeView === 2) {
+            if (activeView !== lastListView)
+                selectedResult = null
+            lastListView = activeView
+        }
         previousView = activeView
         if (activeView === 1)
             refreshSavedFiles()
@@ -1061,6 +1147,17 @@ ApplicationWindow {
         }
     }
 
+    // A YouTube/media.ccc/PeerTube… link from another app (#57).
+    function openLink(link) {
+        const media = foopipeApp.mediaForUrl(link)
+        if (!media.id) {
+            showToast("FooPipe can't play this link")
+            return
+        }
+        selectedResult = media
+        playSelected()
+    }
+
     Component.onCompleted: {
         if (previewOptions.width > 0) {
             root.width = previewOptions.width
@@ -1075,6 +1172,8 @@ ApplicationWindow {
             selectedService = "youtube"
         searchInput.text = defaultFeedQuery(selectedService)
         runSearch()
+        if (typeof launchUrl !== "undefined" && launchUrl.length > 0)
+            Qt.callLater(openLink, launchUrl)
     }
 
     // ---------------------------------------------------------------
@@ -1555,7 +1654,8 @@ ApplicationWindow {
 
         background: Rectangle {
             radius: radiusCard
-            color: resultCard.isSelected ? serviceAccentSoft : (resultCard.down ? panelBackground : "transparent")
+            color: resultCard.isSelected ? serviceAccentSoft
+                : (resultCard.down || resultCard.hovered ? panelBackground : "transparent")
             border.width: resultCard.isSelected ? 2 : 0
             border.color: serviceAccent
         }
@@ -3032,6 +3132,33 @@ ApplicationWindow {
                         fillMode: VideoOutput.PreserveAspectFit
                     }
 
+                    // Sound only: cover the old video's last frame, which
+                    // VideoOutput keeps showing (#41). VideoOutput itself stays.
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: parent.radius
+                        z: 2
+                        color: "#000000"
+                        visible: playingAudioOnly
+                        Image {
+                            anchors.fill: parent
+                            source: loadedThumbnail
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: space3
+                            text: "♪ Audio only"
+                            color: "#ffffff"
+                            style: Text.Outline
+                            styleColor: "#000000"
+                            font.pixelSize: 14
+                            font.bold: true
+                        }
+                    }
+
                     // Getting a YouTube stream takes 15-20 s on a phone; say so on
                     // the video itself instead of only in the status line.
                     // Opaque while a new media loads, so the old video's last
@@ -3148,6 +3275,39 @@ ApplicationWindow {
                                     font.pixelSize: 13
                                     elide: Text.ElideRight
                                 }
+                            }
+                        }
+
+                        // Album: which track plays, previous / next track.
+                        RowLayout {
+                            readonly property var tracks: foopipeApp.playingTracks
+                            readonly property int track: foopipeApp.currentTrack
+                            Layout.fillWidth: true
+                            visible: tracks.length > 1
+                            spacing: space2
+                            IconButton {
+                                size: 40
+                                glyph: "\u00ab"
+                                enabled: parent.track > 0
+                                opacity: enabled ? 1 : 0.4
+                                onClicked: foopipeApp.playTrack(parent.track - 1)
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: parent.tracks.length > 1
+                                    ? "Track " + (parent.track + 1) + " of " + parent.tracks.length
+                                      + "  ·  " + (parent.tracks[parent.track].title || "")
+                                    : ""
+                                color: primaryText
+                                font.pixelSize: 14
+                                elide: Text.ElideRight
+                            }
+                            IconButton {
+                                size: 40
+                                glyph: "\u00bb"
+                                enabled: parent.track + 1 < parent.tracks.length
+                                opacity: enabled ? 1 : 0.4
+                                onClicked: foopipeApp.playTrack(parent.track + 1)
                             }
                         }
 
@@ -3368,6 +3528,7 @@ ApplicationWindow {
                                 }
                             }
                         }
+
 
                         RowLayout {
                             Layout.fillWidth: true
@@ -3853,7 +4014,32 @@ ApplicationWindow {
 
     Connections {
         target: foopipeApp
-        function onExtractedVideoChanged() { refreshDownloadFormats() }
+        function onExtractedVideoChanged() {
+            refreshDownloadFormats()
+            // A link opened from another app has no title yet (#57).
+            const video = foopipeApp.extractedVideo
+            if (loadedResult && !loadedResult.title && video.title) {
+                loadedResult = Object.assign({}, loadedResult, {
+                    title: video.title, author: video.author || "",
+                    thumbnailUrl: video.thumbnailUrl || "" })
+                loadedTitle = video.title
+            }
+            // A Bandcamp artist plays its newest release: show that title.
+            if (loadedResult && loadedResult.type === "artist" && video.title
+                    && video.id === loadedResult.id && loadedTitle !== video.title)
+                loadedTitle = video.title
+            // History entries and opened links carry no channel: take it from
+            // the extraction so the player can subscribe. Only YouTube and
+            // Bandcamp give the same ID that subscriptions use.
+            const service = loadedResult ? mediaService(loadedResult) : ""
+            if (loadedResult && !loadedResult.channelId && video.channelId
+                    && video.id === loadedResult.id && (service === "youtube" || service === "bandcamp")) {
+                loadedResult = Object.assign({}, loadedResult, {
+                    channelId: video.channelId,
+                    channelName: loadedResult.channelName || video.author || "",
+                    channelUrl: service === "youtube" ? "https://www.youtube.com/channel/" + video.channelId : "" })
+            }
+        }
         function onFeedResultsChanged() { searchResults = foopipeApp.feedResults }
         function onWorkInProgressChanged() {
             // Extraction ended without a stream: nothing will start playing.

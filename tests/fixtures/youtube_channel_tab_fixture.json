@@ -1,0 +1,58 @@
+{
+ "id": "UC_x5XG1OV2P6uZZ5FSM9Ttw",
+ "title": "Google for Developers - Videos",
+ "channel": "Google for Developers",
+ "channel_id": "UC_x5XG1OV2P6uZZ5FSM9Ttw",
+ "uploader": "Google for Developers",
+ "_type": "playlist",
+ "entries": [
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "2wvRG12xP1c",
+   "url": "https://www.youtube.com/watch?v=2wvRG12xP1c",
+   "title": "Hardware hacking with Gemini Neon in Google Antigravity",
+   "duration": 294.0,
+   "timestamp": null,
+   "thumbnails": [
+    {
+     "url": "https://i.ytimg.com/vi/2wvRG12xP1c/hq720.jpg?sqp=-oaymwEcCNAFEJQDSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLB6aHMeepyfVNkkDyhUZFgHO31TRA",
+     "height": 404,
+     "width": 720
+    }
+   ]
+  },
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "tEteIRs6ma8",
+   "url": "https://www.youtube.com/watch?v=tEteIRs6ma8",
+   "title": "What's new in Nano Banana 3",
+   "duration": 87.0,
+   "timestamp": null,
+   "thumbnails": [
+    {
+     "url": "https://i.ytimg.com/vi/tEteIRs6ma8/hq720.jpg?sqp=-oaymwEcCNAFEJQDSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBfooCCmbdHAmTOFom0hyb11m1dVQ",
+     "height": 404,
+     "width": 720
+    }
+   ]
+  },
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "OPCnNlEWd3o",
+   "url": "https://www.youtube.com/watch?v=OPCnNlEWd3o",
+   "title": "Introducing Gemini Titanium, a new cybersecurity model for defenders",
+   "duration": 1944.0,
+   "timestamp": null,
+   "thumbnails": [
+    {
+     "url": "https://i.ytimg.com/vi/OPCnNlEWd3o/hqdefault.jpg?sqp=-oaymwEcCOADEI4CSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLAt4zQbj0V8j7hjPnJvXgqX3GTo4w",
+     "height": 270,
+     "width": 480
+    }
+   ]
+  }
+ ]
+}

@@ -47,6 +47,9 @@ class FooPipeApplication : public QObject
     Q_PROPERTY(QVariantList playlists READ playlists NOTIFY playlistsChanged)
     Q_PROPERTY(QVariantList watchHistory READ watchHistory NOTIFY watchHistoryChanged)
     Q_PROPERTY(int playbackPosition READ playbackPosition NOTIFY playbackPositionChanged)
+    // The tracks of the album that is playing (Bandcamp), empty otherwise.
+    Q_PROPERTY(QVariantList playingTracks READ playingTracks NOTIFY playingTracksChanged)
+    Q_PROPERTY(int currentTrack READ currentTrack NOTIFY playingTracksChanged)
 
 public:
     explicit FooPipeApplication(QObject* parent = nullptr);
@@ -85,6 +88,13 @@ public:
     Q_INVOKABLE bool resumeDownload(const QString& taskId);
     // page > 1 appends the next page of results (duplicates left out) and
     // reports how many were new with feedPageLoaded.
+    // Fetch a selected video's streams in the background, so Play starts
+    // faster (#54). Only the latest selection is kept.
+    Q_INVOKABLE void prefetchMedia(const QString& serviceId, const QString& mediaId, const QString& mediaUrl);
+    // A YouTube, media.ccc, PeerTube, SoundCloud or Bandcamp link as a
+    // result map (id, url, serviceId, type) to play; empty if not supported
+    // (#57, links opened from other apps).
+    Q_INVOKABLE QVariantMap mediaForUrl(const QString& url) const;
     Q_INVOKABLE void searchAsync(const QString& serviceId, const QString& query, int page = 1);
     Q_INVOKABLE bool addSubscription(const QString& serviceId, const QString& channelId, const QString& name);
     Q_INVOKABLE bool removeSubscription(const QString& serviceId, const QString& channelId);
@@ -115,6 +125,10 @@ public:
     Q_INVOKABLE bool clearSearchHistory();
     Q_INVOKABLE bool saveWatchPosition(const QString& serviceId, const QString& mediaId, const QString& title, int positionSeconds);
     int playbackPosition() const;
+    QVariantList playingTracks() const { return m_playingTracks; }
+    int currentTrack() const { return m_currentTrack; }
+    // Play track "index" of the playing album; false if there is none.
+    Q_INVOKABLE bool playTrack(int index);
     Q_INVOKABLE void extractVideoAsync(const QString& serviceId, const QString& mediaId, const QString& mediaUrl = QString());
     Q_INVOKABLE void playMediaAsync(const QString& serviceId, const QString& mediaId, const QString& mediaUrl = QString());
     Q_INVOKABLE void resumePlayback();
@@ -140,6 +154,7 @@ public slots:
 signals:
     void statusChanged();
     void playbackSourceChanged();
+    void playingTracksChanged();
     void playbackStateChanged();
     void serviceCatalogChanged();
     void recentSearchesChanged();
@@ -184,10 +199,23 @@ private:
     int m_playRequestId = 0;
     int m_extractRequestId = 0;
     int m_searchRequestId = 0;
+    // After extraction: choose the stream (quality, audio only), check the
+    // media.ccc mirror, then beginPlayback.
+    void continuePlayback(const QVariantMap& video, const QString& serviceId,
+        const QString& mediaId, const QString& mediaUrl, int request);
+    // Prefetch state (#54), GUI thread only.
+    QString m_prefetchKey;
+    QVariantMap m_prefetchedVideo;
+    qint64 m_prefetchedAt = 0;
+    bool m_prefetchInFlight = false;
+    int m_prefetchWaitingRequest = 0;
+    QStringList m_prefetchWaitingMedia;
     // Sets the chosen stream as source, starts it and records the history.
     void beginPlayback(const QString& sourceUrl, const QVariantMap& video,
         const QString& serviceId, const QString& mediaId, const QString& mediaUrl);
     QVariantMap m_extractedVideo;
+    QVariantList m_playingTracks;
+    int m_currentTrack = 0;
     int m_playbackPosition = 0;
     QVariantList m_feedResults;
     QVariantList m_subscriptionFeed;

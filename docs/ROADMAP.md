@@ -7,15 +7,18 @@ The work is tracked as GitHub **milestones and issues**; this file is the
 overview. Every issue gets its own branch (`feature/`, `fix/`, …) and a pull
 request into `dev` (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
-| Version | Theme | Issues |
-|---|---|---|
-| [0.1.26](https://github.com/half-refactored/FooPipe/milestone/1) | Get stable on the phone | #6 – #7 |
-| [0.2.0](https://github.com/half-refactored/FooPipe/milestone/2) | Promise only what works | #8 – #15 |
-| [0.3.0](https://github.com/half-refactored/FooPipe/milestone/3) | Tablet ([plan](TABLET_SUPPORT.md)) | #16 – #23 |
-| [0.4.0](https://github.com/half-refactored/FooPipe/milestone/4) | Speed | #24 – #25 |
-| [0.5.0](https://github.com/half-refactored/FooPipe/milestone/5) | Languages and polish | #26 – #28 |
-| [1.0.0](https://github.com/half-refactored/FooPipe/milestone/6) | Release | #29 – #33 |
-| [After 1.0](https://github.com/half-refactored/FooPipe/milestone/7) | mpv backend, Content Hub, volume | #34 – #36 |
+| Version | Theme | Issues | Status |
+|---|---|---|---|
+| [0.1.26](https://github.com/half-refactored/FooPipe/milestone/1) | Get stable on the phone | #6 – #7 | ✅ released (0.1.26 – 0.1.31) |
+| [0.2.0](https://github.com/half-refactored/FooPipe/milestone/2) | Promise only what works | #8 – #15 | ✅ released (0.2.0 – 0.2.3), #15 open |
+| [0.3.0](https://github.com/half-refactored/FooPipe/milestone/3) | Tablet ([design](UI_DESIGN.md)) | #16 – #23 | ✅ mostly in 0.2.0; #20, #22, #23 open |
+| [0.4.0](https://github.com/half-refactored/FooPipe/milestone/4) | Speed | #24 – #25, #54 – #56 | in progress |
+| [0.5.0](https://github.com/half-refactored/FooPipe/milestone/5) | Languages and polish | #26 – #28 | open |
+| [1.0.0](https://github.com/half-refactored/FooPipe/milestone/6) | Release | #29 – #33 | #29, #30 done (0.1.31) |
+| [After 1.0](https://github.com/half-refactored/FooPipe/milestone/7) | mpv backend, Content Hub, volume | #34 – #36 | later |
+
+What changed in each release: [CHANGELOG.md](../CHANGELOG.md). Older
+planning notes and research: [history/](history/).
 
 Issues labelled **decision** need the maintainer's choice before the work
 starts: #15 armhf, #16 reference tablet, #26 languages, #31 OpenStore timing,

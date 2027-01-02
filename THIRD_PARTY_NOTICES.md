@@ -79,4 +79,4 @@ Touch or the Linux distribution and are **not** included in the click.
 ## Adding something new
 
 Any new third-party code or program must be checked for license compatibility
-before it is added, and listed here. See [LICENSING.md](LICENSING.md).
+before it is added, and listed here. See [LICENSING.md](docs/LICENSING.md).

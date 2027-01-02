@@ -1,0 +1,60 @@
+{
+ "results": [
+  {
+   "type": "b",
+   "id": 203035041,
+   "art_id": null,
+   "img_id": 48422734,
+   "name": "Sufjan Stevens",
+   "location": "New York, New York",
+   "is_label": false,
+   "tag_names": [
+    "Folk"
+   ],
+   "img": "https://f4.bcbits.com/img/0048422734_23.jpg",
+   "genre_name": "Folk",
+   "part": "z",
+   "url": "https://music.sufjan.com"
+  },
+  {
+   "type": "a",
+   "id": 670192006,
+   "art_id": 2329702605,
+   "img_id": null,
+   "name": "All Delighted People EP",
+   "band_id": 203035041,
+   "band_name": "Sufjan Stevens",
+   "img": "https://f4.bcbits.com/img/2329702605_3.jpg",
+   "tag_names": null,
+   "part": "z",
+   "url": "https://music.sufjan.comhttps://music.sufjan.com/album/all-delighted-people-ep"
+  },
+  {
+   "type": "a",
+   "id": 4070884389,
+   "art_id": 2231815864,
+   "img_id": null,
+   "name": "Carrie & Lowell",
+   "band_id": 203035041,
+   "band_name": "Sufjan Stevens",
+   "img": "https://f4.bcbits.com/img/2231815864_3.jpg",
+   "tag_names": null,
+   "part": "z",
+   "url": "https://music.sufjan.comhttps://music.sufjan.com/album/carrie-lowell"
+  },
+  {
+   "type": "t",
+   "id": 1211150080,
+   "art_id": 3915349563,
+   "img_id": null,
+   "name": "Chicago (Demo)",
+   "band_id": 203035041,
+   "band_name": "Sufjan Stevens",
+   "album_name": null,
+   "img": "https://f4.bcbits.com/img/3915349563_3.jpg",
+   "album_id": null,
+   "part": "z",
+   "url": "https://music.sufjan.comhttps://music.sufjan.com/track/chicago-demo"
+  }
+ ]
+}

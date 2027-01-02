@@ -4,17 +4,21 @@ FooPipe is a privacy-focused, native multi-service media streaming application f
 
 ## Documentation
 
-- **[User guide](USER_GUIDE.md)**: how to find, watch, download and collect
+- **[User guide](docs/USER_GUIDE.md)**: how to find, watch, download and collect
   videos and music with FooPipe.
-- **[Developer guide](DEVELOPER_GUIDE.md)**: technologies, architecture,
+- **[Developer guide](docs/DEVELOPER_GUIDE.md)**: technologies, architecture,
   storage, Ubuntu Touch challenges and step-by-step build, test and release
   instructions (starts with a TL;DR).
-- **[Ubuntu Touch reference](UBUNTU_TOUCH.md)**: building on and installing to
+- **[Ubuntu Touch reference](docs/UBUNTU_TOUCH.md)**: building on and installing to
   a phone, media-hub pitfalls, debugging.
 - **[Privacy](PRIVACY.md)**: FooPipe collects nothing; which servers it
   contacts and what stays on the device.
 - **[Third-party notices](THIRD_PARTY_NOTICES.md)**: licenses of the bundled
   yt-dlp and Deno.
+- **[Design](docs/UI_DESIGN.md)**, **[subscriptions](docs/SUBSCRIPTIONS.md)**,
+  **[roadmap](docs/ROADMAP.md)** and **[device testing](docs/DEVICE_TESTING.md)**;
+  building: [docs/BUILDING.md](docs/BUILDING.md); older notes in
+  [docs/history/](docs/history/).
 
 ## Project goals
 
@@ -26,7 +30,7 @@ FooPipe is a privacy-focused, native multi-service media streaming application f
 
 ## Current status
 
-FooPipe 0.2.2 runs on Ubuntu Touch 24.04 phones and tablets.
+FooPipe 0.2.3 runs on Ubuntu Touch 24.04 phones and tablets.
 
 ### Tested devices
 
@@ -48,12 +52,13 @@ computer monitors ([docs/UI_DESIGN.md](docs/UI_DESIGN.md)).
   resume, retry, cancel; play saved files offline.
 - **Collect:** playlists (add from the feed card or the player, reorder,
   remove, play all with automatic next item).
-- **Follow:** subscribe to YouTube channels, PeerTube channels and
-  media.ccc.de conferences; their new videos appear under Subscriptions.
+- **Follow:** subscribe to YouTube and PeerTube channels, media.ccc.de
+  conferences and SoundCloud and Bandcamp artists; what's new appears under
+  Subscriptions.
 - **Remember:** watch and search history; play again from the history,
   remove entries or clear it.
 
-See the [user guide](USER_GUIDE.md) for details and limitations.
+See the [user guide](docs/USER_GUIDE.md) for details and limitations.
 
 ## Screenshots
 
@@ -73,7 +78,7 @@ Download the click for your phone from the
 [latest release](https://github.com/half-refactored/FooPipe/releases/latest)
 (`FooPipe-arm64.click` for most phones, such as the Pixel 3a XL) and install it
 with the OpenStore app or `click install`. Building it yourself is described
-in [UBUNTU_TOUCH.md](UBUNTU_TOUCH.md).
+in [UBUNTU_TOUCH.md](docs/UBUNTU_TOUCH.md).
 
 ## Build
 

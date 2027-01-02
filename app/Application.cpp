@@ -3,6 +3,7 @@
 #include "core/networking/MirrorResolver.h"
 #include "core/networking/NetworkErrors.h"
 #include "core/playback/StreamSelection.h"
+#include "core/extraction/YtDlpRunner.h"
 #include "core/subscriptions/SubscriptionFeeds.h"
 
 #include <QDateTime>
@@ -27,7 +28,8 @@ QUrl serviceSearchUrl(const QString& serviceId, const QString& query, QUrl reque
         if (serviceId == QStringLiteral("peertube")) {
             requestUrl = QUrl(QStringLiteral("https://peertube.tv/api/v1/search/videos"));
         } else if (serviceId == QStringLiteral("bandcamp")) {
-            requestUrl = QUrl(QStringLiteral("https://bandcamp.com/search"));
+            // One page only; later pages repeat it and add nothing.
+            return BandcampService::searchUrl(query);
         } else if (serviceId == QStringLiteral("mediaccc")) {
             requestUrl = query.compare(QStringLiteral("recent"), Qt::CaseInsensitive) == 0
                 ? QUrl(QStringLiteral("https://api.media.ccc.de/public/events/recent"))
@@ -62,6 +64,16 @@ QUrl serviceSearchUrl(const QString& serviceId, const QString& query, QUrl reque
     requestUrl.setQuery(queryBuilder);
     return requestUrl;
 }
+
+// What to extract: usually the page URL, but Bandcamp releases by their
+// API ID (its pages show scripts a bot check).
+QString extractionTarget(const QString& serviceId, const QString& mediaId, const QString& mediaUrl)
+{
+    if (serviceId == QStringLiteral("bandcamp") && BandcampService::isMediaId(mediaId)) {
+        return mediaId;
+    }
+    return mediaUrl.isEmpty() ? mediaId : mediaUrl;
+}
 }
 
 FooPipeApplication::~FooPipeApplication()
@@ -72,7 +84,7 @@ FooPipeApplication::~FooPipeApplication()
 FooPipeApplication::FooPipeApplication(QObject* parent)
     : QObject(parent)
     , m_appName(QStringLiteral("FooPipe"))
-    , m_version(QStringLiteral("0.2.2"))
+    , m_version(QStringLiteral("0.2.3"))
     , m_status(QStringLiteral("Ready"))
 {
     initializeServices();
@@ -309,6 +321,64 @@ QVariantMap FooPipeApplication::extractVideo(const QString& serviceId, const QSt
         return result;
     }
 
+    if (serviceId == QStringLiteral("bandcamp")) {
+        QUrl detailsUrl = endpointOverride.isEmpty()
+            ? BandcampService::albumDetailsUrl(mediaId) : endpointOverride;
+        // An artist: play the newest release.
+        const QUrl artistUrl = BandcampService::artistDetailsUrl(mediaId);
+        if (detailsUrl.isEmpty() && !artistUrl.isEmpty()) {
+            HttpClient client;
+            const HttpRequestResult response = client.fetch(artistUrl);
+            QList<SearchResult> releases;
+            if (!response.ok) {
+                result.insert(QStringLiteral("error"), foopipe::net::friendlyError(response.errorString));
+                return result;
+            }
+            if (!foopipe::subs::parseBandcampDiscography(response.body, releases)) {
+                result.insert(QStringLiteral("error"), QStringLiteral("This Bandcamp artist has no releases"));
+                return result;
+            }
+            detailsUrl = BandcampService::albumDetailsUrl(releases.first().id);
+        }
+        if (!detailsUrl.isEmpty()) {
+            HttpClient client;
+            const HttpRequestResult response = client.fetch(detailsUrl);
+            Video video;
+            if (!response.ok) {
+                result.insert(QStringLiteral("error"), foopipe::net::friendlyError(response.errorString));
+                return result;
+            }
+            if (!m_bandcampService.parseAlbum(response.body, video)) {
+                result.insert(QStringLiteral("error"), QStringLiteral("Bandcamp has no playable tracks for this release"));
+                return result;
+            }
+            result.insert(QStringLiteral("id"), mediaId);
+            result.insert(QStringLiteral("title"), video.title);
+            result.insert(QStringLiteral("author"), video.author);
+            result.insert(QStringLiteral("channelId"), video.channelId);
+            result.insert(QStringLiteral("durationSeconds"), video.durationSeconds);
+            result.insert(QStringLiteral("thumbnailUrl"), video.thumbnailUrl.toString());
+            QVariantList audioStreams;
+            for (const AudioStream& stream : video.audioStreams) {
+                QVariantMap map;
+                map.insert(QStringLiteral("id"), stream.id);
+                map.insert(QStringLiteral("title"), stream.title);
+                map.insert(QStringLiteral("mimeType"), stream.mimeType);
+                map.insert(QStringLiteral("extension"), stream.extension);
+                map.insert(QStringLiteral("url"), stream.url);
+                map.insert(QStringLiteral("bitrate"), stream.bitrate);
+                map.insert(QStringLiteral("durationSeconds"), stream.durationSeconds);
+                audioStreams.append(map);
+            }
+            result.insert(QStringLiteral("audioStreams"), audioStreams);
+            // An album: the player goes through all tracks, in order.
+            if (audioStreams.size() > 1) {
+                result.insert(QStringLiteral("tracks"), audioStreams);
+            }
+            return result;
+        }
+    }
+
     const bool isMediaUrl = mediaId.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive)
         || mediaId.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive);
     if (serviceId == QStringLiteral("youtube") || isMediaUrl) {
@@ -328,6 +398,7 @@ QVariantMap FooPipeApplication::extractVideo(const QString& serviceId, const QSt
         result.insert(QStringLiteral("id"), video.id);
         result.insert(QStringLiteral("title"), video.title);
         result.insert(QStringLiteral("author"), video.author);
+        result.insert(QStringLiteral("channelId"), video.channelId);
         result.insert(QStringLiteral("durationSeconds"), video.durationSeconds);
         result.insert(QStringLiteral("thumbnailUrl"), video.thumbnailUrl.toString());
 
@@ -515,6 +586,9 @@ bool FooPipeApplication::playLocalFile(const QString& path)
         return false;
     }
     cancelPendingPlayback();
+    m_playingTracks.clear();
+    m_currentTrack = 0;
+    emit playingTracksChanged();
     m_playbackEngine.stop();
     m_playbackEngine.setSource(QUrl::fromLocalFile(path).toString());
     m_playbackEngine.play();
@@ -693,12 +767,24 @@ void FooPipeApplication::refreshSubscriptions(bool force)
                 HttpClient client;
                 const HttpRequestResult response = client.fetch(url, {}, 10000);
                 QList<SearchResult> parsed;
+                bool undated = false;
                 if (!response.ok) {
                     error = response.errorString.isEmpty()
                         ? QStringLiteral("HTTP %1").arg(response.statusCode) : response.errorString;
                 } else if (!foopipe::subs::parseFeed(serviceId, channelId, response.body, parsed)) {
                     error = QStringLiteral("Could not read the feed");
-                } else {
+                }
+                // YouTube's RSS server answers some networks with 503 for
+                // every channel: read the channel's videos tab with yt-dlp.
+                if (!error.isEmpty() && serviceId == QStringLiteral("youtube")) {
+                    const YtDlpResult tab = YtDlpRunner::run(foopipe::subs::youTubeChannelTabArguments(channelId),
+                        45000, QStringLiteral("yt-dlp timed out while reading the channel"));
+                    if (tab.ok && foopipe::subs::parseYouTubeChannelTab(tab.output, channelId, parsed)) {
+                        error.clear();
+                        undated = true;
+                    }
+                }
+                if (error.isEmpty()) {
                     for (const SearchResult& result : parsed) {
                         QVariantMap item;
                         item.insert(QStringLiteral("mediaId"), result.id);
@@ -708,6 +794,7 @@ void FooPipeApplication::refreshSubscriptions(bool force)
                         item.insert(QStringLiteral("thumbnailUrl"), result.thumbnailUrl.toString());
                         item.insert(QStringLiteral("durationSeconds"), result.durationSeconds);
                         item.insert(QStringLiteral("publishedAt"), result.publishedAt);
+                        item.insert(QStringLiteral("undated"), undated);
                         items.append(item);
                     }
                 }
@@ -1041,7 +1128,7 @@ void FooPipeApplication::extractVideoAsync(const QString& serviceId, const QStri
     m_status = QStringLiteral("Extracting media formats...");
     emit statusChanged();
 
-    const QString extractionTarget = mediaUrl.isEmpty() ? mediaId : mediaUrl;
+    const QString extractionTarget = ::extractionTarget(serviceId, mediaId, mediaUrl);
     const int request = ++m_extractRequestId;
     std::thread([this, serviceId, extractionTarget, request]() {
         QVariantMap video = extractVideo(serviceId, extractionTarget);
@@ -1072,61 +1159,174 @@ void FooPipeApplication::playMediaAsync(const QString& serviceId, const QString&
     m_status = QStringLiteral("Loading player...");
     emit statusChanged();
 
-    const QString extractionTarget = mediaUrl.isEmpty() ? mediaId : mediaUrl;
+    const QString extractionTarget = ::extractionTarget(serviceId, mediaId, mediaUrl);
     const int request = ++m_playRequestId;
     ++m_extractRequestId; // this extraction also provides the download formats
+
+    // Prefetched when the video was selected (#54): use it, or wait for the
+    // extraction that is already running instead of starting a second one.
+    const QString key = serviceId + QLatin1Char('|') + extractionTarget;
+    if (key == m_prefetchKey) {
+        const bool fresh = QDateTime::currentSecsSinceEpoch() - m_prefetchedAt < 10 * 60;
+        if (m_prefetchInFlight) {
+            m_prefetchWaitingRequest = request;
+            m_prefetchWaitingMedia = QStringList{serviceId, mediaId, mediaUrl};
+            return;
+        }
+        if (fresh && !m_prefetchedVideo.isEmpty()
+            && m_prefetchedVideo.value(QStringLiteral("error")).toString().isEmpty()) {
+            const QVariantMap video = m_prefetchedVideo;
+            QMetaObject::invokeMethod(this, [this, video, serviceId, mediaId, mediaUrl, request]() {
+                continuePlayback(video, serviceId, mediaId, mediaUrl, request);
+            }, Qt::QueuedConnection);
+            return;
+        }
+    }
+
     std::thread([this, serviceId, mediaId, mediaUrl, extractionTarget, request]() {
         QVariantMap video = extractVideo(serviceId, extractionTarget);
         QMetaObject::invokeMethod(this, [this, video, serviceId, mediaId, mediaUrl, request]() {
-            if (request != m_playRequestId) {
-                return; // the user picked another media or pressed Stop meanwhile
-            }
-            m_extractedVideo = video;
-            m_workInProgress = false;
-            emit extractedVideoChanged();
-            emit workInProgressChanged();
-
-            // "Audio only" (Settings, or offered when video doesn't work on a
-            // device): play the audio stream and never touch the video decoder.
-            const bool audioOnly = getSetting(QStringLiteral("audioOnly"), QStringLiteral("false")).toString() == QStringLiteral("true");
-            QString sourceUrl = audioOnly
-                ? foopipe::streams::chooseAudioUrl(video.value(QStringLiteral("audioStreams")).toList())
-                : QString();
-            if (sourceUrl.isEmpty()) {
-                sourceUrl = foopipe::streams::choosePlaybackUrl(
-                    video.value(QStringLiteral("videoStreams")).toList(),
-                    video.value(QStringLiteral("audioStreams")).toList(),
-                    getSetting(QStringLiteral("videoQuality"), foopipe::streams::defaultVideoQuality()).toString());
-            }
-
-            // media.ccc's CDN redirects to a random mirror that sometimes
-            // doesn't answer (#58): check it first, off the GUI thread.
-            if (foopipe::net::needsMirrorCheck(sourceUrl)) {
-                m_workInProgress = true;
-                emit workInProgressChanged();
-                m_status = QStringLiteral("Finding a working mirror...");
-                emit statusChanged();
-                std::thread([this, sourceUrl, video, serviceId, mediaId, mediaUrl, request]() {
-                    const QString resolved = foopipe::net::resolveWorkingMirror(sourceUrl);
-                    QMetaObject::invokeMethod(this, [this, resolved, video, serviceId, mediaId, mediaUrl, request]() {
-                        if (request != m_playRequestId) {
-                            return;
-                        }
-                        m_workInProgress = false;
-                        emit workInProgressChanged();
-                        beginPlayback(resolved, video, serviceId, mediaId, mediaUrl);
-                    }, Qt::QueuedConnection);
-                }).detach();
-                return;
-            }
-            beginPlayback(sourceUrl, video, serviceId, mediaId, mediaUrl);
+            continuePlayback(video, serviceId, mediaId, mediaUrl, request);
         }, Qt::QueuedConnection);
     }).detach();
 }
 
-void FooPipeApplication::beginPlayback(const QString& sourceUrl, const QVariantMap& video,
+QVariantMap FooPipeApplication::mediaForUrl(const QString& link) const
+{
+    QVariantMap media;
+    const QUrl url(link.trimmed());
+    if (!url.isValid() || (url.scheme() != QStringLiteral("https") && url.scheme() != QStringLiteral("http"))) {
+        return media;
+    }
+    const QString text = url.toString();
+    const QString host = url.host().toLower();
+    QString serviceId;
+    QString id = text;
+    if (m_youTubeService.canHandleUrl(text)) {
+        serviceId = QStringLiteral("youtube");
+        const QUrlQuery query(url);
+        QStringList parts = url.path().split(QLatin1Char('/'));
+        parts.removeAll(QString()); // (Qt::SkipEmptyParts is missing in the click image's Qt)
+        if (host.endsWith(QStringLiteral("youtu.be")) && !parts.isEmpty()) {
+            id = parts.first();
+        } else if (query.hasQueryItem(QStringLiteral("v"))) {
+            id = query.queryItemValue(QStringLiteral("v"));
+        } else if (parts.size() >= 2 && (parts.first() == QStringLiteral("shorts")
+                   || parts.first() == QStringLiteral("embed") || parts.first() == QStringLiteral("live"))) {
+            id = parts.at(1);
+        } else {
+            return media; // channel or playlist pages are not single videos
+        }
+    } else if (m_mediaCccService.canHandleUrl(text)) {
+        serviceId = QStringLiteral("mediaccc");
+    } else if (m_soundCloudService.canHandleUrl(text)) {
+        serviceId = QStringLiteral("soundcloud");
+    } else if (m_bandcampService.canHandleUrl(text)) {
+        serviceId = QStringLiteral("bandcamp");
+    } else if (url.path().startsWith(QStringLiteral("/w/")) || url.path().startsWith(QStringLiteral("/videos/watch/"))) {
+        serviceId = QStringLiteral("peertube");
+    } else {
+        return media;
+    }
+    media.insert(QStringLiteral("id"), id);
+    media.insert(QStringLiteral("url"), text);
+    media.insert(QStringLiteral("serviceId"), serviceId);
+    media.insert(QStringLiteral("type"), QStringLiteral("video"));
+    media.insert(QStringLiteral("title"), QString());
+    return media;
+}
+
+void FooPipeApplication::prefetchMedia(const QString& serviceId, const QString& mediaId, const QString& mediaUrl)
+{
+    const QString extractionTarget = ::extractionTarget(serviceId, mediaId, mediaUrl);
+    if (serviceId.isEmpty() || extractionTarget.isEmpty()) {
+        return;
+    }
+    const QString key = serviceId + QLatin1Char('|') + extractionTarget;
+    const bool fresh = QDateTime::currentSecsSinceEpoch() - m_prefetchedAt < 10 * 60;
+    if (key == m_prefetchKey && (m_prefetchInFlight || (fresh && !m_prefetchedVideo.isEmpty()))) {
+        return; // already fetching or fetched
+    }
+    m_prefetchKey = key;
+    m_prefetchInFlight = true;
+    m_prefetchedVideo.clear();
+    m_prefetchWaitingRequest = 0;
+    std::thread([this, serviceId, extractionTarget, key]() {
+        QVariantMap video = extractVideo(serviceId, extractionTarget);
+        QMetaObject::invokeMethod(this, [this, video, key]() {
+            if (key != m_prefetchKey) {
+                return; // another video was selected meanwhile
+            }
+            m_prefetchInFlight = false;
+            m_prefetchedVideo = video;
+            m_prefetchedAt = QDateTime::currentSecsSinceEpoch();
+            if (m_prefetchWaitingRequest != 0) {
+                const int request = m_prefetchWaitingRequest;
+                const QStringList media = m_prefetchWaitingMedia;
+                m_prefetchWaitingRequest = 0;
+                continuePlayback(video, media.value(0), media.value(1), media.value(2), request);
+            }
+        }, Qt::QueuedConnection);
+    }).detach();
+}
+
+void FooPipeApplication::continuePlayback(const QVariantMap& video, const QString& serviceId,
+    const QString& mediaId, const QString& mediaUrl, int request)
+{
+    if (request != m_playRequestId) {
+        return; // the user picked another media or pressed Stop meanwhile
+    }
+    m_extractedVideo = video;
+    m_workInProgress = false;
+    emit extractedVideoChanged();
+    emit workInProgressChanged();
+
+    // "Audio only" (Settings, or offered when video doesn't work on a
+    // device): play the audio stream and never touch the video decoder.
+    const bool audioOnly = getSetting(QStringLiteral("audioOnly"), QStringLiteral("false")).toString() == QStringLiteral("true");
+    QString sourceUrl = audioOnly
+        ? foopipe::streams::chooseAudioUrl(video.value(QStringLiteral("audioStreams")).toList())
+        : QString();
+    if (sourceUrl.isEmpty()) {
+        sourceUrl = foopipe::streams::choosePlaybackUrl(
+            video.value(QStringLiteral("videoStreams")).toList(),
+            video.value(QStringLiteral("audioStreams")).toList(),
+            getSetting(QStringLiteral("videoQuality"), foopipe::streams::defaultVideoQuality()).toString());
+    }
+
+    // media.ccc's CDN redirects to a random mirror that sometimes
+    // doesn't answer (#58): check it first, off the GUI thread.
+    if (foopipe::net::needsMirrorCheck(sourceUrl)) {
+        m_workInProgress = true;
+        emit workInProgressChanged();
+        m_status = QStringLiteral("Finding a working mirror...");
+        emit statusChanged();
+        std::thread([this, sourceUrl, video, serviceId, mediaId, mediaUrl, request]() {
+            const QString resolved = foopipe::net::resolveWorkingMirror(sourceUrl);
+            QMetaObject::invokeMethod(this, [this, resolved, video, serviceId, mediaId, mediaUrl, request]() {
+                if (request != m_playRequestId) {
+                    return;
+                }
+                m_workInProgress = false;
+                emit workInProgressChanged();
+                beginPlayback(resolved, video, serviceId, mediaId, mediaUrl);
+            }, Qt::QueuedConnection);
+        }).detach();
+        return;
+    }
+    beginPlayback(sourceUrl, video, serviceId, mediaId, mediaUrl);
+}
+
+void FooPipeApplication::beginPlayback(const QString& chosenUrl, const QVariantMap& video,
     const QString& serviceId, const QString& mediaId, const QString& mediaUrl)
 {
+    QString sourceUrl = chosenUrl;
+    m_playingTracks = video.value(QStringLiteral("tracks")).toList();
+    m_currentTrack = 0;
+    if (!m_playingTracks.isEmpty()) {
+        sourceUrl = m_playingTracks.first().toMap().value(QStringLiteral("url")).toString();
+    }
+    emit playingTracksChanged();
     if (!sourceUrl.isEmpty()) {
         m_playbackEngine.setSource(sourceUrl);
         m_playbackEngine.play();
@@ -1147,6 +1347,25 @@ void FooPipeApplication::beginPlayback(const QString& sourceUrl, const QVariantM
             : foopipe::net::friendlyError(video.value(QStringLiteral("error")).toString()))
         : QStringLiteral("Player ready");
     emit statusChanged();
+}
+
+bool FooPipeApplication::playTrack(int index)
+{
+    if (index < 0 || index >= m_playingTracks.size()) {
+        return false;
+    }
+    const QString url = m_playingTracks.at(index).toMap().value(QStringLiteral("url")).toString();
+    if (url.isEmpty()) {
+        return false;
+    }
+    m_currentTrack = index;
+    emit playingTracksChanged();
+    m_playbackEngine.stop();
+    m_playbackEngine.setSource(url);
+    m_playbackEngine.play();
+    emit playbackSourceChanged();
+    emit playbackStateChanged();
+    return true;
 }
 
 bool FooPipeApplication::playAudioOnly()

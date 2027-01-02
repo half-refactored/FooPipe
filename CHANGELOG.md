@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.2.3
+
+- **YouTube subscriptions keep working when YouTube's feed server fails:**
+  it answered a mobile network with "503 Service Unavailable" for every
+  channel. FooPipe then reads the channel's video list with yt-dlp; videos
+  found that way show no date on the first update, later ones count as new
+  from the moment they appear.
+- **Subscribe to SoundCloud and Bandcamp artists:** all five services can
+  now be followed. SoundCloud uses the artist's public RSS feed, Bandcamp
+  its app API (discography with release dates).
+- **Bandcamp works again:** Bandcamp's web pages show scripts a bot check,
+  so search returned nothing and albums didn't play. Search, playback and
+  subscriptions now use Bandcamp's app API. Search also lists artists and
+  labels (Play starts their newest release), with cover pictures. Albums play all their tracks in
+  order ("Track 3 of 16" with « » on the player page); autoplay continues
+  after the last one.
+- **Subscribe from the player also for history and links:** videos started
+  from the watch history or a link had no channel, so the player's
+  Subscribe button stayed hidden. The channel now comes from the
+  extraction (YouTube, Bandcamp).
+- **Selection stays with its list:** a video selected in the feed no longer
+  shows its sheet on the Subscriptions page (and the other way round), also
+  after a visit to the player or Library in between.
+- **YouTube starts faster:** yt-dlp keeps YouTube's preprocessed player
+  between videos (a small bundled yt-dlp plugin switches on its cache;
+  FooPipe keeps the two newest, about 5 MB each). Extraction on the N100
+  from about 11 s to about 6.5 s; tablet, Play to picture from about 50 s to
+  16 s, and at once when the video was selected a moment earlier (#24).
+- Audio-only playback shows the thumbnail instead of the previous video's
+  last frame (#41).
+- **Faster start:** a video selected for 1.5 s already has its stream
+  fetched in the background, so Play starts right away (tablet: 9 s instead
+  of about 50 s) (#54).
+- **Keyboard:** Space/K play and pause, ←/→ (J/L) seek 10 s, F full screen,
+  Esc goes back, / or Ctrl+F searches, Ctrl+1…6 switch pages; cards react
+  to the mouse pointer (#22).
+- **Links from other apps:** YouTube and media.ccc.de links open in FooPipe
+  and start playing (#57).
+- Guides moved to `docs/`, older notes to `docs/history/` (#13).
+
 ## 0.2.2
 
 - Without internet, the feed, the player and subscriptions say "No internet

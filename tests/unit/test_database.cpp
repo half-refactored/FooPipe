@@ -21,9 +21,11 @@ private slots:
     void appSettingsAndSearchHistoryIntegration();
     void appHonorsHistoryPreferences();
     void appServiceCatalogIntegration();
+    void appRecognisesLinks();
     void appSearchPipelineIntegration();
     void appSearchFailsClearlyWhenNetworkFails();
     void appVideoExtractionIntegration();
+    void appBandcampAlbumExtraction();
     void appYouTubeExtractionIntegration();
     void appPlaybackAndDownloadIntegration();
     void subscriptionAndPlaylistRoundTrip();
@@ -92,6 +94,30 @@ void DatabaseManagerTest::appHonorsHistoryPreferences()
     QVERIFY(app.saveWatchPosition(QStringLiteral("youtube"), QStringLiteral("video-2"), QStringLiteral("Saved video"), 42));
     QCOMPARE(app.recentSearches().size(), 1);
     QCOMPARE(app.watchHistory().size(), 1);
+}
+
+void DatabaseManagerTest::appRecognisesLinks()
+{
+    QTemporaryDir tempDir;
+    FooPipeApplication app;
+    QVERIFY(app.openDatabase(tempDir.filePath(QStringLiteral("links.db"))));
+
+    QVariantMap media = app.mediaForUrl(QStringLiteral("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42"));
+    QCOMPARE(media.value(QStringLiteral("serviceId")).toString(), QStringLiteral("youtube"));
+    QCOMPARE(media.value(QStringLiteral("id")).toString(), QStringLiteral("dQw4w9WgXcQ"));
+    QCOMPARE(app.mediaForUrl(QStringLiteral("https://youtu.be/dQw4w9WgXcQ")).value(QStringLiteral("id")).toString(),
+             QStringLiteral("dQw4w9WgXcQ"));
+    QCOMPARE(app.mediaForUrl(QStringLiteral("https://m.youtube.com/shorts/abcDEF12345")).value(QStringLiteral("id")).toString(),
+             QStringLiteral("abcDEF12345"));
+    QVERIFY(app.mediaForUrl(QStringLiteral("https://www.youtube.com/@somechannel")).isEmpty());
+
+    media = app.mediaForUrl(QStringLiteral("https://media.ccc.de/v/40c3-3839-downward-facing-dialogue"));
+    QCOMPARE(media.value(QStringLiteral("serviceId")).toString(), QStringLiteral("mediaccc"));
+    QCOMPARE(media.value(QStringLiteral("url")).toString(), QStringLiteral("https://media.ccc.de/v/40c3-3839-downward-facing-dialogue"));
+    QCOMPARE(app.mediaForUrl(QStringLiteral("https://spectra.video/w/abc123")).value(QStringLiteral("serviceId")).toString(),
+             QStringLiteral("peertube"));
+    QVERIFY(app.mediaForUrl(QStringLiteral("https://example.org/page")).isEmpty());
+    QVERIFY(app.mediaForUrl(QStringLiteral("not a link")).isEmpty());
 }
 
 void DatabaseManagerTest::appServiceCatalogIntegration()
@@ -167,6 +193,24 @@ void DatabaseManagerTest::appVideoExtractionIntegration()
     QVERIFY(!video.isEmpty());
     QCOMPARE(video.value(QStringLiteral("title")).toString(), QStringLiteral("Example track"));
     QVERIFY(!video.value(QStringLiteral("audioStreams")).toList().isEmpty());
+}
+
+void DatabaseManagerTest::appBandcampAlbumExtraction()
+{
+    FooPipeApplication app;
+    const QVariantMap video = app.extractVideo(QStringLiteral("bandcamp"),
+        QStringLiteral("bandcamp:a:203035041:3962118479"),
+        QUrl::fromLocalFile(QStringLiteral(FooPipe_SOURCE_DIR) + QStringLiteral("/tests/fixtures/bandcamp_tralbum_fixture.json")));
+    QCOMPARE(video.value(QStringLiteral("id")).toString(), QStringLiteral("bandcamp:a:203035041:3962118479"));
+    QCOMPARE(video.value(QStringLiteral("title")).toString(), QStringLiteral("Worst Christmas Ever!"));
+    QCOMPARE(video.value(QStringLiteral("channelId")).toString(), QStringLiteral("203035041"));
+    // All tracks, in album order, for the player to go through.
+    const QVariantList tracks = video.value(QStringLiteral("tracks")).toList();
+    QCOMPARE(tracks.size(), 2);
+    QCOMPARE(tracks.first().toMap().value(QStringLiteral("title")).toString(), QStringLiteral("Silent Night"));
+    // Nothing plays yet: no track to switch to.
+    QVERIFY(app.playingTracks().isEmpty());
+    QVERIFY(!app.playTrack(1));
 }
 
 void DatabaseManagerTest::appYouTubeExtractionIntegration()
