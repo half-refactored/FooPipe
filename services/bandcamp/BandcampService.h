@@ -31,6 +31,11 @@ public:
     static QString mediaId(const QString& type, const QString& bandId, const QString& itemId);
     // The tralbum_details request for such an ID, or an empty URL.
     static QUrl albumDetailsUrl(const QString& mediaId);
+    // An artist from search, "bandcamp:b:<band_id>:<band_id>": playing it
+    // plays the newest release. band_details request, or an empty URL.
+    static QUrl artistDetailsUrl(const QString& mediaId);
+    // Any of these IDs (album, track or artist).
+    static bool isMediaId(const QString& mediaId);
     // The search request for a query.
     static QUrl searchUrl(const QString& query);
     // Cover picture for an art_id ("a<id>_2.jpg", 350 px), or an empty URL.

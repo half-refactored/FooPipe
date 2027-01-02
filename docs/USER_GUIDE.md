@@ -232,8 +232,15 @@ Follow a channel and see its new videos in one place – without an account.
 | YouTube | the channel |
 | PeerTube | the video channel |
 | media.ccc.de | the conference (e.g. NooK 2026, 39C3) |
-| SoundCloud | the artist (their new tracks) |
+| SoundCloud | the artist (their new tracks*) |
 | Bandcamp | the artist or label (their new albums and tracks) |
+
+\* Only tracks in the artist's public SoundCloud feed. Tracks that
+SoundCloud protects with DRM (many label releases) can't be played by
+FooPipe and don't appear.
+
+Bandcamp search also lists artists and labels: their card offers
+**♥ Subscribe**, and **Play** starts their newest release.
 
 **Subscribe:** select a video or track and tap **♥ Subscribe to …** on its
 card, or on the player page while it plays. Tap **✓ Subscribed: …** again to unsubscribe.

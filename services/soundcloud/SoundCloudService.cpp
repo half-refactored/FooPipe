@@ -98,7 +98,7 @@ bool SoundCloudService::parseTrack(const QByteArray& payload, Video& video) cons
         stream.mimeType = QStringLiteral("audio/mpeg");
         stream.url = normalizedStreamUrl(streamUrl);
         stream.durationSeconds = video.durationSeconds;
-        stream.bitrate = 128000;
+        stream.bitrate = 128; // kbit/s, like yt-dlp's abr
         video.audioStreams.append(stream);
     }
 

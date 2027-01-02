@@ -90,6 +90,24 @@ QUrl BandcampService::albumDetailsUrl(const QString& mediaId)
     return url;
 }
 
+QUrl BandcampService::artistDetailsUrl(const QString& mediaId)
+{
+    const QStringList parts = mediaId.split(QLatin1Char(':'));
+    bool numeric = false;
+    if (parts.size() == 4) {
+        parts.at(2).toLongLong(&numeric);
+    }
+    if (!numeric || parts.at(0) != QLatin1String("bandcamp") || parts.at(1) != QLatin1String("b")) {
+        return QUrl();
+    }
+    return QUrl(QStringLiteral("https://bandcamp.com/api/mobile/24/band_details?band_id=") + parts.at(2));
+}
+
+bool BandcampService::isMediaId(const QString& mediaId)
+{
+    return !albumDetailsUrl(mediaId).isEmpty() || !artistDetailsUrl(mediaId).isEmpty();
+}
+
 QUrl BandcampService::searchUrl(const QString& query)
 {
     QUrl url(QStringLiteral("https://bandcamp.com/api/fuzzysearch/2/app_autocomplete"));
@@ -160,7 +178,7 @@ bool BandcampService::parseAlbum(const QByteArray& payload, Video& video) const
         stream.mimeType = QStringLiteral("audio/mpeg");
         stream.extension = QStringLiteral("mp3");
         stream.url = foopipe::parse::normalizeUrl(streamUrl);
-        stream.bitrate = 128000;
+        stream.bitrate = 128; // kbit/s, like yt-dlp's abr
         const QJsonValue duration = track.value(QStringLiteral("duration"));
         stream.durationSeconds = duration.isDouble()
             ? static_cast<int>(duration.toDouble())
@@ -190,11 +208,12 @@ bool BandcampService::parseSearch(const QByteArray& payload, QList<SearchResult>
 
         const QJsonObject object = item.toObject();
         const QString type = object.value(QStringLiteral("type")).toString();
-        if (type != QLatin1String("a") && type != QLatin1String("t")) {
-            continue; // artists ("b") and labels can't be played
+        if (type != QLatin1String("a") && type != QLatin1String("t") && type != QLatin1String("b")) {
+            continue;
         }
+        const bool artist = type == QLatin1String("b"); // artist or label
         const QString itemId = object.value(QStringLiteral("id")).toVariant().toString();
-        const QString bandId = object.value(QStringLiteral("band_id")).toVariant().toString();
+        const QString bandId = artist ? itemId : object.value(QStringLiteral("band_id")).toVariant().toString();
         const QString title = object.value(QStringLiteral("name")).toString();
         if (itemId.isEmpty() || bandId.isEmpty() || title.isEmpty()) {
             continue;
@@ -203,8 +222,9 @@ bool BandcampService::parseSearch(const QByteArray& payload, QList<SearchResult>
         SearchResult result;
         result.id = mediaId(type, bandId, itemId);
         result.title = title;
-        result.author = object.value(QStringLiteral("band_name")).toString();
-        result.type = type == QLatin1String("a") ? QStringLiteral("album") : QStringLiteral("track");
+        result.author = artist ? title : object.value(QStringLiteral("band_name")).toString();
+        result.type = artist ? QStringLiteral("artist")
+            : (type == QLatin1String("a") ? QStringLiteral("album") : QStringLiteral("track"));
         // For artists with their own domain Bandcamp repeats the domain:
         // "https://music.example.comhttps://music.example.com/album/x".
         QString url = object.value(QStringLiteral("url")).toString();
@@ -213,7 +233,9 @@ bool BandcampService::parseSearch(const QByteArray& payload, QList<SearchResult>
             url = url.mid(repeated);
         }
         result.url = QUrl(url);
-        result.thumbnailUrl = QUrl(object.value(QStringLiteral("img")).toString());
+        // Album/track "img" links lack the "a" of cover pictures and give 404.
+        const qint64 artId = object.value(QStringLiteral("art_id")).toVariant().toLongLong();
+        result.thumbnailUrl = artId > 0 ? artUrl(artId) : QUrl(object.value(QStringLiteral("img")).toString());
         result.channelId = bandId;
         result.channelName = result.author;
         if (result.url.isValid() && !result.url.host().isEmpty()) {

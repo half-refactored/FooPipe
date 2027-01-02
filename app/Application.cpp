@@ -68,7 +68,7 @@ QUrl serviceSearchUrl(const QString& serviceId, const QString& query, QUrl reque
 // API ID (its pages show scripts a bot check).
 QString extractionTarget(const QString& serviceId, const QString& mediaId, const QString& mediaUrl)
 {
-    if (serviceId == QStringLiteral("bandcamp") && !BandcampService::albumDetailsUrl(mediaId).isEmpty()) {
+    if (serviceId == QStringLiteral("bandcamp") && BandcampService::isMediaId(mediaId)) {
         return mediaId;
     }
     return mediaUrl.isEmpty() ? mediaId : mediaUrl;
@@ -321,8 +321,24 @@ QVariantMap FooPipeApplication::extractVideo(const QString& serviceId, const QSt
     }
 
     if (serviceId == QStringLiteral("bandcamp")) {
-        const QUrl detailsUrl = endpointOverride.isEmpty()
+        QUrl detailsUrl = endpointOverride.isEmpty()
             ? BandcampService::albumDetailsUrl(mediaId) : endpointOverride;
+        // An artist: play the newest release.
+        const QUrl artistUrl = BandcampService::artistDetailsUrl(mediaId);
+        if (detailsUrl.isEmpty() && !artistUrl.isEmpty()) {
+            HttpClient client;
+            const HttpRequestResult response = client.fetch(artistUrl);
+            QList<SearchResult> releases;
+            if (!response.ok) {
+                result.insert(QStringLiteral("error"), foopipe::net::friendlyError(response.errorString));
+                return result;
+            }
+            if (!foopipe::subs::parseBandcampDiscography(response.body, releases)) {
+                result.insert(QStringLiteral("error"), QStringLiteral("This Bandcamp artist has no releases"));
+                return result;
+            }
+            detailsUrl = BandcampService::albumDetailsUrl(releases.first().id);
+        }
         if (!detailsUrl.isEmpty()) {
             HttpClient client;
             const HttpRequestResult response = client.fetch(detailsUrl);

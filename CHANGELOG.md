@@ -7,7 +7,8 @@
   its app API (discography with release dates).
 - **Bandcamp works again:** Bandcamp's web pages show scripts a bot check,
   so search returned nothing and albums didn't play. Search, playback and
-  subscriptions now use Bandcamp's app API. Albums play all their tracks in
+  subscriptions now use Bandcamp's app API. Search also lists artists and
+  labels (Play starts their newest release), with cover pictures. Albums play all their tracks in
   order ("Track 3 of 16" with « » on the player page); autoplay continues
   after the last one.
 - **Subscribe from the player also for history and links:** videos started

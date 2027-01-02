@@ -63,17 +63,29 @@ void BandcampServiceTest::parseAppApiSearch()
     BandcampService service;
     QList<SearchResult> results;
     QVERIFY(service.parseSearch(fixture(QStringLiteral("bandcamp_search_fixture.json")), results));
-    // The artist entry is skipped: two albums and one track remain.
-    QCOMPARE(results.size(), 3);
-    QCOMPARE(results.at(0).id, QStringLiteral("bandcamp:a:203035041:670192006"));
-    QCOMPARE(results.at(0).type, QStringLiteral("album"));
-    QCOMPARE(results.at(0).title, QStringLiteral("All Delighted People EP"));
-    QCOMPARE(results.at(0).author, QStringLiteral("Sufjan Stevens"));
+    // An artist, two albums and one track.
+    QCOMPARE(results.size(), 4);
+    const SearchResult& artist = results.at(0);
+    QCOMPARE(artist.type, QStringLiteral("artist"));
+    QCOMPARE(artist.id, QStringLiteral("bandcamp:b:203035041:203035041"));
+    QCOMPARE(artist.title, QStringLiteral("Sufjan Stevens"));
+    QCOMPARE(artist.channelId, QStringLiteral("203035041"));
+    QCOMPARE(artist.thumbnailUrl.toString(), QStringLiteral("https://f4.bcbits.com/img/0048422734_23.jpg"));
+    QCOMPARE(BandcampService::artistDetailsUrl(artist.id).toString(),
+             QStringLiteral("https://bandcamp.com/api/mobile/24/band_details?band_id=203035041"));
+    QVERIFY(BandcampService::isMediaId(artist.id));
+
+    const SearchResult& album = results.at(1);
+    QCOMPARE(album.id, QStringLiteral("bandcamp:a:203035041:670192006"));
+    QCOMPARE(album.type, QStringLiteral("album"));
+    QCOMPARE(album.title, QStringLiteral("All Delighted People EP"));
+    QCOMPARE(album.author, QStringLiteral("Sufjan Stevens"));
     // Bandcamp's doubled custom domain is repaired.
-    QCOMPARE(results.at(0).url.toString(), QStringLiteral("https://music.sufjan.com/album/all-delighted-people-ep"));
-    QVERIFY(results.at(0).thumbnailUrl.toString().startsWith(QStringLiteral("https://f4.bcbits.com/img/")));
-    QCOMPARE(results.at(2).type, QStringLiteral("track"));
-    QVERIFY(results.at(2).id.startsWith(QStringLiteral("bandcamp:t:203035041:")));
+    QCOMPARE(album.url.toString(), QStringLiteral("https://music.sufjan.com/album/all-delighted-people-ep"));
+    // Cover from art_id: the "img" link of search results gives 404.
+    QCOMPARE(album.thumbnailUrl.toString(), QStringLiteral("https://f4.bcbits.com/img/a2329702605_2.jpg"));
+    QCOMPARE(results.at(3).type, QStringLiteral("track"));
+    QVERIFY(results.at(3).id.startsWith(QStringLiteral("bandcamp:t:203035041:")));
 }
 
 void BandcampServiceTest::mediaIds()
@@ -85,6 +97,8 @@ void BandcampServiceTest::mediaIds()
     QVERIFY(BandcampService::albumDetailsUrl(QStringLiteral("https://x.bandcamp.com/album/y")).isEmpty());
     QVERIFY(BandcampService::albumDetailsUrl(QStringLiteral("bandcamp:b:1:2")).isEmpty());
     QVERIFY(BandcampService::albumDetailsUrl(QStringLiteral("bandcamp:a::2")).isEmpty());
+    QVERIFY(BandcampService::artistDetailsUrl(QStringLiteral("bandcamp:a:1:2")).isEmpty());
+    QVERIFY(!BandcampService::isMediaId(QStringLiteral("https://x.bandcamp.com/album/y")));
     QCOMPARE(BandcampService::searchUrl(QStringLiteral("sufjan stevens")).toString(),
              QStringLiteral("https://bandcamp.com/api/fuzzysearch/2/app_autocomplete?q=sufjan stevens"));
 }
