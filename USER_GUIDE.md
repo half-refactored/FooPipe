@@ -286,6 +286,21 @@ Open the settings with the **⚙** button at the top right (in landscape:
 FooPipe starts with the service you used last. The format of a download is
 chosen in the download dialog.
 
+### Keyboard
+
+With a keyboard (convergence, a tablet with a keyboard, the desktop):
+
+| Key | Action |
+|---|---|
+| **Space** or **K** | Play / pause |
+| **←** / **→** (or **J** / **L**) | 10 seconds back / forward |
+| **F** | Full screen on / off (in the player) |
+| **Esc** | Leave full screen, then leave the player, then clear the selection |
+| **/** or **Ctrl+F** | Jump to the search field |
+| **Ctrl+1** … **Ctrl+6** | Feed, Downloads, Subscriptions, Playlists, Library, Settings |
+
+In the search field the keys type as usual.
+
 ---
 
 ## 8. Good to know
