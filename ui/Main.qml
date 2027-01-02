@@ -843,6 +843,9 @@ ApplicationWindow {
     // Bumped when subscriptions change, so isSubscribedTo() re-evaluates.
     property int subscriptionsRevision: 0
     property int previousView: 0
+    // The last list page (0 feed, 2 subscriptions) the user was on; the
+    // selection belongs to it, even across a visit to the player or Library.
+    property int lastListView: 0
     readonly property var selectedChannel: {
         if (subscriptionFilter.length === 0)
             return null
@@ -915,9 +918,13 @@ ApplicationWindow {
             foopipeApp.markSubscriptionsSeen()
         if (activeView === 2)
             foopipeApp.refreshSubscriptions(false)
-        // The selection belongs to the list it was made in.
-        if ((previousView === 0 && activeView === 2) || (previousView === 2 && activeView === 0))
-            selectedResult = null
+        // The selection belongs to the list it was made in, also when the
+        // user went through another page (player, Library) in between.
+        if (activeView === 0 || activeView === 2) {
+            if (activeView !== lastListView)
+                selectedResult = null
+            lastListView = activeView
+        }
         previousView = activeView
         if (activeView === 1)
             refreshSavedFiles()
