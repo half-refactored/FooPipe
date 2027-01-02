@@ -1,5 +1,5 @@
 [Desktop Entry]
-Name=FooPipe 0.2.2
+Name=FooPipe 0.2.3
 Exec=FooPipe %u
 Icon=assets/foopipe
 Terminal=false

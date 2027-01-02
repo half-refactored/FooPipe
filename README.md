@@ -30,7 +30,7 @@ FooPipe is a privacy-focused, native multi-service media streaming application f
 
 ## Current status
 
-FooPipe 0.2.2 runs on Ubuntu Touch 24.04 phones and tablets.
+FooPipe 0.2.3 runs on Ubuntu Touch 24.04 phones and tablets.
 
 ### Tested devices
 

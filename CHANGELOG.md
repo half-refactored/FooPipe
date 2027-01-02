@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.3
 
 - **YouTube subscriptions keep working when YouTube's feed server fails:**
   it answered a mobile network with "503 Service Unavailable" for every

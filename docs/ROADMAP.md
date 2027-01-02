@@ -10,7 +10,7 @@ request into `dev` (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 | Version | Theme | Issues | Status |
 |---|---|---|---|
 | [0.1.26](https://github.com/half-refactored/FooPipe/milestone/1) | Get stable on the phone | #6 – #7 | ✅ released (0.1.26 – 0.1.31) |
-| [0.2.0](https://github.com/half-refactored/FooPipe/milestone/2) | Promise only what works | #8 – #15 | ✅ released (0.2.0 – 0.2.2), #15 open |
+| [0.2.0](https://github.com/half-refactored/FooPipe/milestone/2) | Promise only what works | #8 – #15 | ✅ released (0.2.0 – 0.2.3), #15 open |
 | [0.3.0](https://github.com/half-refactored/FooPipe/milestone/3) | Tablet ([design](UI_DESIGN.md)) | #16 – #23 | ✅ mostly in 0.2.0; #20, #22, #23 open |
 | [0.4.0](https://github.com/half-refactored/FooPipe/milestone/4) | Speed | #24 – #25, #54 – #56 | in progress |
 | [0.5.0](https://github.com/half-refactored/FooPipe/milestone/5) | Languages and polish | #26 – #28 | open |
