@@ -4024,6 +4024,10 @@ ApplicationWindow {
                     thumbnailUrl: video.thumbnailUrl || "" })
                 loadedTitle = video.title
             }
+            // A Bandcamp artist plays its newest release: show that title.
+            if (loadedResult && loadedResult.type === "artist" && video.title
+                    && video.id === loadedResult.id && loadedTitle !== video.title)
+                loadedTitle = video.title
             // History entries and opened links carry no channel: take it from
             // the extraction so the player can subscribe. Only YouTube and
             // Bandcamp give the same ID that subscriptions use.
