@@ -740,8 +740,8 @@ PlaybackStatus changed to: "playing"
 |---|---|
 | [USER_GUIDE.md](USER_GUIDE.md) | How to use the app |
 | [UBUNTU_TOUCH.md](UBUNTU_TOUCH.md) | Phone build, install and troubleshooting reference |
-| [ARCHITECTURE.md](ARCHITECTURE.md), [INITIAL_ARCHITECTURE.md](INITIAL_ARCHITECTURE.md) | Original design notes |
+| [ARCHITECTURE.md](ARCHITECTURE.md), [INITIAL_ARCHITECTURE.md](history/INITIAL_ARCHITECTURE.md) | Original design notes |
 | [BUILDING.md](BUILDING.md), [INSTALLATION.md](INSTALLATION.md) | Original build and install notes |
-| [SERVICE_RESEARCH.md](SERVICE_RESEARCH.md), [RESEARCH.md](RESEARCH.md) | Research on the services and NewPipe |
-| [DEPENDENCIES.md](DEPENDENCIES.md), [LICENSING.md](LICENSING.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Dependencies and licences |
-| [CHANGELOG.md](CHANGELOG.md), [TODO.md](TODO.md), [CONTRIBUTING.md](CONTRIBUTING.md) | Project housekeeping |
+| [SERVICE_RESEARCH.md](history/SERVICE_RESEARCH.md), [RESEARCH.md](history/RESEARCH.md) | Research on the services and NewPipe |
+| [DEPENDENCIES.md](DEPENDENCIES.md), [LICENSING.md](LICENSING.md), [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | Dependencies and licences |
+| [CHANGELOG.md](../CHANGELOG.md), [TODO.md](ROADMAP.md), [CONTRIBUTING.md](../CONTRIBUTING.md) | Project housekeeping |

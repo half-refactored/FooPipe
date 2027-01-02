@@ -21,6 +21,7 @@ private slots:
     void appSettingsAndSearchHistoryIntegration();
     void appHonorsHistoryPreferences();
     void appServiceCatalogIntegration();
+    void appRecognisesLinks();
     void appSearchPipelineIntegration();
     void appSearchFailsClearlyWhenNetworkFails();
     void appVideoExtractionIntegration();
@@ -92,6 +93,30 @@ void DatabaseManagerTest::appHonorsHistoryPreferences()
     QVERIFY(app.saveWatchPosition(QStringLiteral("youtube"), QStringLiteral("video-2"), QStringLiteral("Saved video"), 42));
     QCOMPARE(app.recentSearches().size(), 1);
     QCOMPARE(app.watchHistory().size(), 1);
+}
+
+void DatabaseManagerTest::appRecognisesLinks()
+{
+    QTemporaryDir tempDir;
+    FooPipeApplication app;
+    QVERIFY(app.openDatabase(tempDir.filePath(QStringLiteral("links.db"))));
+
+    QVariantMap media = app.mediaForUrl(QStringLiteral("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42"));
+    QCOMPARE(media.value(QStringLiteral("serviceId")).toString(), QStringLiteral("youtube"));
+    QCOMPARE(media.value(QStringLiteral("id")).toString(), QStringLiteral("dQw4w9WgXcQ"));
+    QCOMPARE(app.mediaForUrl(QStringLiteral("https://youtu.be/dQw4w9WgXcQ")).value(QStringLiteral("id")).toString(),
+             QStringLiteral("dQw4w9WgXcQ"));
+    QCOMPARE(app.mediaForUrl(QStringLiteral("https://m.youtube.com/shorts/abcDEF12345")).value(QStringLiteral("id")).toString(),
+             QStringLiteral("abcDEF12345"));
+    QVERIFY(app.mediaForUrl(QStringLiteral("https://www.youtube.com/@somechannel")).isEmpty());
+
+    media = app.mediaForUrl(QStringLiteral("https://media.ccc.de/v/40c3-3839-downward-facing-dialogue"));
+    QCOMPARE(media.value(QStringLiteral("serviceId")).toString(), QStringLiteral("mediaccc"));
+    QCOMPARE(media.value(QStringLiteral("url")).toString(), QStringLiteral("https://media.ccc.de/v/40c3-3839-downward-facing-dialogue"));
+    QCOMPARE(app.mediaForUrl(QStringLiteral("https://spectra.video/w/abc123")).value(QStringLiteral("serviceId")).toString(),
+             QStringLiteral("peertube"));
+    QVERIFY(app.mediaForUrl(QStringLiteral("https://example.org/page")).isEmpty());
+    QVERIFY(app.mediaForUrl(QStringLiteral("not a link")).isEmpty());
 }
 
 void DatabaseManagerTest::appServiceCatalogIntegration()

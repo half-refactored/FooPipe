@@ -1,0 +1,14 @@
+[
+    {
+        "protocol": "https",
+        "domain-suffix": "youtube.com"
+    },
+    {
+        "protocol": "https",
+        "domain-suffix": "youtu.be"
+    },
+    {
+        "protocol": "https",
+        "domain-suffix": "media.ccc.de"
+    }
+]

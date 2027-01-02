@@ -22,7 +22,7 @@ ApplicationWindow {
     //   compact   < 520        phones
     //   medium    520 – 839    tablets in portrait, small windows
     //   expanded  >= 840       tablets in landscape, desktop monitors
-    // See docs/TABLET_SUPPORT.md.
+    // See docs/UI_DESIGN.md.
     readonly property int compactMaxWidth: 520
     readonly property int expandedMinWidth: 840
     readonly property bool isCompact: width < compactMaxWidth
@@ -266,6 +266,60 @@ ApplicationWindow {
         loadingMore = true
         foopipeApp.searchAsync(selectedService, feedQuery, feedPage + 1)
     }
+
+    // ---- Keyboard (#22): desktop, convergence, tablets with a keyboard.
+    // Text fields keep their keys (they consume printable keys and arrows).
+    function togglePlayPause() {
+        if (mediaPlayer.source.toString().length === 0)
+            return
+        if (mediaPlayer.playbackState === MediaPlayer.PlayingState)
+            foopipeApp.pausePlayback()
+        else
+            foopipeApp.resumePlayback()
+    }
+    Shortcut { sequences: ["Space", "K"]; enabled: playerBusy || activeView === 6; onActivated: togglePlayPause() }
+    Shortcut { sequences: ["Left", "J"]; enabled: canSeek; onActivated: seekTo(lastPosition - 10000) }
+    Shortcut { sequences: ["Right", "L"]; enabled: canSeek; onActivated: seekTo(lastPosition + 10000) }
+    Shortcut { sequence: "F"; enabled: activeView === 6; onActivated: setPlayerFullScreen(!playerFullScreen) }
+    Shortcut {
+        sequence: "Escape"
+        onActivated: {
+            if (playerFullScreen)
+                setPlayerFullScreen(false)
+            else if (activeView === 6)
+                activeView = 0
+            else if (selectedResult !== null)
+                selectedResult = null
+        }
+    }
+    Shortcut {
+        sequences: ["/", "Ctrl+F"]
+        onActivated: {
+            if (activeView === 6 || activeView > 0)
+                activeView = 0
+            searchInput.forceActiveFocus()
+            searchInput.selectAll()
+        }
+    }
+    Repeater {
+        model: 6
+        delegate: Item {
+            Shortcut { sequence: "Ctrl+" + (index + 1); onActivated: activeView = index }
+        }
+    }
+
+    // Start fetching the selected video's streams if it stays selected for
+    // a moment, so Play starts faster (#54).
+    Timer {
+        id: prefetchTimer
+        interval: 1500
+        onTriggered: {
+            const result = selectedResult
+            if (result && !result.local && !selectedIsLoaded)
+                foopipeApp.prefetchMedia(mediaService(result), result.id, result.url || "")
+        }
+    }
+    onSelectedResultChanged: prefetchTimer.restart()
 
     function selectResult(result) {
         selectedResult = result
@@ -1061,6 +1115,17 @@ ApplicationWindow {
         }
     }
 
+    // A YouTube/media.ccc/PeerTube… link from another app (#57).
+    function openLink(link) {
+        const media = foopipeApp.mediaForUrl(link)
+        if (!media.id) {
+            showToast("FooPipe can't play this link")
+            return
+        }
+        selectedResult = media
+        playSelected()
+    }
+
     Component.onCompleted: {
         if (previewOptions.width > 0) {
             root.width = previewOptions.width
@@ -1075,6 +1140,8 @@ ApplicationWindow {
             selectedService = "youtube"
         searchInput.text = defaultFeedQuery(selectedService)
         runSearch()
+        if (typeof launchUrl !== "undefined" && launchUrl.length > 0)
+            Qt.callLater(openLink, launchUrl)
     }
 
     // ---------------------------------------------------------------
@@ -1555,7 +1622,8 @@ ApplicationWindow {
 
         background: Rectangle {
             radius: radiusCard
-            color: resultCard.isSelected ? serviceAccentSoft : (resultCard.down ? panelBackground : "transparent")
+            color: resultCard.isSelected ? serviceAccentSoft
+                : (resultCard.down || resultCard.hovered ? panelBackground : "transparent")
             border.width: resultCard.isSelected ? 2 : 0
             border.color: serviceAccent
         }
@@ -3853,7 +3921,17 @@ ApplicationWindow {
 
     Connections {
         target: foopipeApp
-        function onExtractedVideoChanged() { refreshDownloadFormats() }
+        function onExtractedVideoChanged() {
+            refreshDownloadFormats()
+            // A link opened from another app has no title yet (#57).
+            const video = foopipeApp.extractedVideo
+            if (loadedResult && !loadedResult.title && video.title) {
+                loadedResult = Object.assign({}, loadedResult, {
+                    title: video.title, author: video.author || "",
+                    thumbnailUrl: video.thumbnailUrl || "" })
+                loadedTitle = video.title
+            }
+        }
         function onFeedResultsChanged() { searchResults = foopipeApp.feedResults }
         function onWorkInProgressChanged() {
             // Extraction ended without a stream: nothing will start playing.

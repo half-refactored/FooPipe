@@ -85,6 +85,13 @@ public:
     Q_INVOKABLE bool resumeDownload(const QString& taskId);
     // page > 1 appends the next page of results (duplicates left out) and
     // reports how many were new with feedPageLoaded.
+    // Fetch a selected video's streams in the background, so Play starts
+    // faster (#54). Only the latest selection is kept.
+    Q_INVOKABLE void prefetchMedia(const QString& serviceId, const QString& mediaId, const QString& mediaUrl);
+    // A YouTube, media.ccc, PeerTube, SoundCloud or Bandcamp link as a
+    // result map (id, url, serviceId, type) to play; empty if not supported
+    // (#57, links opened from other apps).
+    Q_INVOKABLE QVariantMap mediaForUrl(const QString& url) const;
     Q_INVOKABLE void searchAsync(const QString& serviceId, const QString& query, int page = 1);
     Q_INVOKABLE bool addSubscription(const QString& serviceId, const QString& channelId, const QString& name);
     Q_INVOKABLE bool removeSubscription(const QString& serviceId, const QString& channelId);
@@ -184,6 +191,17 @@ private:
     int m_playRequestId = 0;
     int m_extractRequestId = 0;
     int m_searchRequestId = 0;
+    // After extraction: choose the stream (quality, audio only), check the
+    // media.ccc mirror, then beginPlayback.
+    void continuePlayback(const QVariantMap& video, const QString& serviceId,
+        const QString& mediaId, const QString& mediaUrl, int request);
+    // Prefetch state (#54), GUI thread only.
+    QString m_prefetchKey;
+    QVariantMap m_prefetchedVideo;
+    qint64 m_prefetchedAt = 0;
+    bool m_prefetchInFlight = false;
+    int m_prefetchWaitingRequest = 0;
+    QStringList m_prefetchWaitingMedia;
     // Sets the chosen stream as source, starts it and records the history.
     void beginPlayback(const QString& sourceUrl, const QVariantMap& video,
         const QString& serviceId, const QString& mediaId, const QString& mediaUrl);
