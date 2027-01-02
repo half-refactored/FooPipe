@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **YouTube subscriptions keep working when YouTube's feed server fails:**
+  it answered a mobile network with "503 Service Unavailable" for every
+  channel. FooPipe then reads the channel's video list with yt-dlp; videos
+  found that way show no date on the first update, later ones count as new
+  from the moment they appear.
 - **Subscribe to SoundCloud and Bandcamp artists:** all five services can
   now be followed. SoundCloud uses the artist's public RSS feed, Bandcamp
   its app API (discography with release dates).

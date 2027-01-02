@@ -5,6 +5,8 @@
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
 #include <QDateTime>
+#include <QSet>
+#include <algorithm>
 #include <QList>
 #include <QPair>
 #include <QVariant>
@@ -201,6 +203,35 @@ bool DatabaseManager::storeSubscriptionItems(const QString& serviceId, const QSt
     if (!isOpen()) {
         return false;
     }
+    // Undated items (YouTube fallback, newest first): a video not seen
+    // before counts as published now, unless this is the channel's first
+    // fetch (then no date at all, so the backlog isn't "new"). Known videos
+    // keep their date. Inserted oldest first, so newer ones get higher ids.
+    bool undated = false;
+    for (const QVariant& value : items) {
+        undated = undated || value.toMap().value(QStringLiteral("undated")).toBool();
+    }
+    bool channelHasItems = false;
+    QSet<QString> known;
+    if (undated) {
+        QSqlQuery existing(m_database);
+        existing.prepare(QStringLiteral(
+            "SELECT media_id FROM subscription_items WHERE service_id = :service_id AND channel_id = :channel_id"));
+        existing.bindValue(QStringLiteral(":service_id"), serviceId);
+        existing.bindValue(QStringLiteral(":channel_id"), channelId);
+        if (existing.exec()) {
+            while (existing.next()) {
+                known.insert(existing.value(0).toString());
+            }
+        }
+        channelHasItems = !known.isEmpty();
+    }
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    QVariantList ordered = items;
+    if (undated) {
+        std::reverse(ordered.begin(), ordered.end());
+    }
+
     m_database.transaction();
     QSqlQuery query(m_database);
     query.prepare(QStringLiteral(
@@ -210,8 +241,13 @@ bool DatabaseManager::storeSubscriptionItems(const QString& serviceId, const QSt
         "title = excluded.title, author = excluded.author, url = excluded.url, "
         "thumbnail_url = excluded.thumbnail_url, duration_seconds = excluded.duration_seconds, "
         "published_at = CASE WHEN excluded.published_at > 0 THEN excluded.published_at ELSE published_at END"));
-    for (const QVariant& value : items) {
+    for (const QVariant& value : ordered) {
         const QVariantMap item = value.toMap();
+        qint64 published = item.value(QStringLiteral("publishedAt")).toLongLong();
+        if (item.value(QStringLiteral("undated")).toBool()) {
+            const bool isKnown = known.contains(item.value(QStringLiteral("mediaId")).toString());
+            published = (isKnown || !channelHasItems) ? 0 : now;
+        }
         query.bindValue(QStringLiteral(":service_id"), serviceId);
         query.bindValue(QStringLiteral(":channel_id"), channelId);
         query.bindValue(QStringLiteral(":media_id"), item.value(QStringLiteral("mediaId")).toString());
@@ -220,7 +256,7 @@ bool DatabaseManager::storeSubscriptionItems(const QString& serviceId, const QSt
         query.bindValue(QStringLiteral(":url"), item.value(QStringLiteral("url")).toString());
         query.bindValue(QStringLiteral(":thumbnail_url"), item.value(QStringLiteral("thumbnailUrl")).toString());
         query.bindValue(QStringLiteral(":duration"), item.value(QStringLiteral("durationSeconds")).toInt());
-        query.bindValue(QStringLiteral(":published"), item.value(QStringLiteral("publishedAt")).toLongLong());
+        query.bindValue(QStringLiteral(":published"), published);
         if (!query.exec()) {
             m_database.rollback();
             return false;

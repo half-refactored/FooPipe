@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 
 #include "models/MediaModels.h"
@@ -32,6 +33,11 @@ bool parseYouTubeAtom(const QByteArray& xml, QList<SearchResult>& items);
 bool parsePeerTubeChannelVideos(const QByteArray& json, const QString& channelId,
                                 QList<SearchResult>& items);
 bool parseMediaCccConference(const QByteArray& json, QList<SearchResult>& items);
+// Fallback when YouTube's RSS feed server fails (it answers some networks
+// with 503): yt-dlp's flat list of the channel's videos tab. It has no
+// dates; the items are newest first.
+QStringList youTubeChannelTabArguments(const QString& channelId);
+bool parseYouTubeChannelTab(const QByteArray& json, const QString& channelId, QList<SearchResult>& items);
 bool parseSoundCloudRss(const QByteArray& xml, const QString& channelId, QList<SearchResult>& items);
 // The newest releases first, at most 15.
 bool parseBandcampDiscography(const QByteArray& json, QList<SearchResult>& items);

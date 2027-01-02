@@ -285,6 +285,63 @@ int parseClockDuration(const QString& text)
 }
 }
 
+QStringList youTubeChannelTabArguments(const QString& channelId)
+{
+    return {
+        QStringLiteral("--flat-playlist"),
+        QStringLiteral("--dump-single-json"),
+        QStringLiteral("--playlist-items"), QStringLiteral("1-15"),
+        QStringLiteral("https://www.youtube.com/channel/") + channelId + QStringLiteral("/videos")
+    };
+}
+
+bool parseYouTubeChannelTab(const QByteArray& json, const QString& channelId, QList<SearchResult>& items)
+{
+    items.clear();
+    const QJsonDocument document = QJsonDocument::fromJson(json);
+    if (!document.isObject()) {
+        return false;
+    }
+    const QJsonObject root = document.object();
+    QString channelName = root.value(QStringLiteral("channel")).toString();
+    if (channelName.isEmpty()) {
+        channelName = root.value(QStringLiteral("uploader")).toString();
+    }
+    if (channelName.isEmpty()) {
+        // "Google for Developers - Videos"
+        channelName = root.value(QStringLiteral("title")).toString();
+        const int dash = channelName.lastIndexOf(QStringLiteral(" - "));
+        if (dash > 0) {
+            channelName = channelName.left(dash);
+        }
+    }
+    for (const QJsonValue& value : root.value(QStringLiteral("entries")).toArray()) {
+        const QJsonObject entry = value.toObject();
+        SearchResult item;
+        item.id = entry.value(QStringLiteral("id")).toString();
+        item.title = entry.value(QStringLiteral("title")).toString();
+        if (item.id.isEmpty() || item.title.isEmpty()) {
+            continue;
+        }
+        item.type = QStringLiteral("video");
+        item.url = QUrl(QStringLiteral("https://www.youtube.com/watch?v=") + item.id);
+        item.author = channelName;
+        item.durationSeconds = static_cast<int>(entry.value(QStringLiteral("duration")).toDouble());
+        const QJsonArray thumbnails = entry.value(QStringLiteral("thumbnails")).toArray();
+        if (!thumbnails.isEmpty()) {
+            item.thumbnailUrl = QUrl(thumbnails.last().toObject().value(QStringLiteral("url")).toString());
+        }
+        if (item.thumbnailUrl.isEmpty()) {
+            item.thumbnailUrl = QUrl(QStringLiteral("https://i.ytimg.com/vi/%1/hqdefault.jpg").arg(item.id));
+        }
+        item.channelId = channelId;
+        item.channelName = channelName;
+        item.channelUrl = QStringLiteral("https://www.youtube.com/channel/") + channelId;
+        items.append(item);
+    }
+    return !items.isEmpty();
+}
+
 bool parseSoundCloudRss(const QByteArray& xml, const QString& channelId, QList<SearchResult>& items)
 {
     items.clear();

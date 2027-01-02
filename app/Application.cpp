@@ -3,6 +3,7 @@
 #include "core/networking/MirrorResolver.h"
 #include "core/networking/NetworkErrors.h"
 #include "core/playback/StreamSelection.h"
+#include "core/extraction/YtDlpRunner.h"
 #include "core/subscriptions/SubscriptionFeeds.h"
 
 #include <QDateTime>
@@ -766,12 +767,24 @@ void FooPipeApplication::refreshSubscriptions(bool force)
                 HttpClient client;
                 const HttpRequestResult response = client.fetch(url, {}, 10000);
                 QList<SearchResult> parsed;
+                bool undated = false;
                 if (!response.ok) {
                     error = response.errorString.isEmpty()
                         ? QStringLiteral("HTTP %1").arg(response.statusCode) : response.errorString;
                 } else if (!foopipe::subs::parseFeed(serviceId, channelId, response.body, parsed)) {
                     error = QStringLiteral("Could not read the feed");
-                } else {
+                }
+                // YouTube's RSS server answers some networks with 503 for
+                // every channel: read the channel's videos tab with yt-dlp.
+                if (!error.isEmpty() && serviceId == QStringLiteral("youtube")) {
+                    const YtDlpResult tab = YtDlpRunner::run(foopipe::subs::youTubeChannelTabArguments(channelId),
+                        45000, QStringLiteral("yt-dlp timed out while reading the channel"));
+                    if (tab.ok && foopipe::subs::parseYouTubeChannelTab(tab.output, channelId, parsed)) {
+                        error.clear();
+                        undated = true;
+                    }
+                }
+                if (error.isEmpty()) {
                     for (const SearchResult& result : parsed) {
                         QVariantMap item;
                         item.insert(QStringLiteral("mediaId"), result.id);
@@ -781,6 +794,7 @@ void FooPipeApplication::refreshSubscriptions(bool force)
                         item.insert(QStringLiteral("thumbnailUrl"), result.thumbnailUrl.toString());
                         item.insert(QStringLiteral("durationSeconds"), result.durationSeconds);
                         item.insert(QStringLiteral("publishedAt"), result.publishedAt);
+                        item.insert(QStringLiteral("undated"), undated);
                         items.append(item);
                     }
                 }
