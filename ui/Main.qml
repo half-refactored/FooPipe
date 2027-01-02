@@ -267,6 +267,19 @@ ApplicationWindow {
         foopipeApp.searchAsync(selectedService, feedQuery, feedPage + 1)
     }
 
+    // Start fetching the selected video's streams if it stays selected for
+    // a moment, so Play starts faster (#54).
+    Timer {
+        id: prefetchTimer
+        interval: 1500
+        onTriggered: {
+            const result = selectedResult
+            if (result && !result.local && !selectedIsLoaded)
+                foopipeApp.prefetchMedia(mediaService(result), result.id, result.url || "")
+        }
+    }
+    onSelectedResultChanged: prefetchTimer.restart()
+
     function selectResult(result) {
         selectedResult = result
     }

@@ -1075,53 +1075,114 @@ void FooPipeApplication::playMediaAsync(const QString& serviceId, const QString&
     const QString extractionTarget = mediaUrl.isEmpty() ? mediaId : mediaUrl;
     const int request = ++m_playRequestId;
     ++m_extractRequestId; // this extraction also provides the download formats
+
+    // Prefetched when the video was selected (#54): use it, or wait for the
+    // extraction that is already running instead of starting a second one.
+    const QString key = serviceId + QLatin1Char('|') + extractionTarget;
+    if (key == m_prefetchKey) {
+        const bool fresh = QDateTime::currentSecsSinceEpoch() - m_prefetchedAt < 10 * 60;
+        if (m_prefetchInFlight) {
+            m_prefetchWaitingRequest = request;
+            m_prefetchWaitingMedia = QStringList{serviceId, mediaId, mediaUrl};
+            return;
+        }
+        if (fresh && !m_prefetchedVideo.isEmpty()
+            && m_prefetchedVideo.value(QStringLiteral("error")).toString().isEmpty()) {
+            const QVariantMap video = m_prefetchedVideo;
+            QMetaObject::invokeMethod(this, [this, video, serviceId, mediaId, mediaUrl, request]() {
+                continuePlayback(video, serviceId, mediaId, mediaUrl, request);
+            }, Qt::QueuedConnection);
+            return;
+        }
+    }
+
     std::thread([this, serviceId, mediaId, mediaUrl, extractionTarget, request]() {
         QVariantMap video = extractVideo(serviceId, extractionTarget);
         QMetaObject::invokeMethod(this, [this, video, serviceId, mediaId, mediaUrl, request]() {
-            if (request != m_playRequestId) {
-                return; // the user picked another media or pressed Stop meanwhile
-            }
-            m_extractedVideo = video;
-            m_workInProgress = false;
-            emit extractedVideoChanged();
-            emit workInProgressChanged();
-
-            // "Audio only" (Settings, or offered when video doesn't work on a
-            // device): play the audio stream and never touch the video decoder.
-            const bool audioOnly = getSetting(QStringLiteral("audioOnly"), QStringLiteral("false")).toString() == QStringLiteral("true");
-            QString sourceUrl = audioOnly
-                ? foopipe::streams::chooseAudioUrl(video.value(QStringLiteral("audioStreams")).toList())
-                : QString();
-            if (sourceUrl.isEmpty()) {
-                sourceUrl = foopipe::streams::choosePlaybackUrl(
-                    video.value(QStringLiteral("videoStreams")).toList(),
-                    video.value(QStringLiteral("audioStreams")).toList(),
-                    getSetting(QStringLiteral("videoQuality"), foopipe::streams::defaultVideoQuality()).toString());
-            }
-
-            // media.ccc's CDN redirects to a random mirror that sometimes
-            // doesn't answer (#58): check it first, off the GUI thread.
-            if (foopipe::net::needsMirrorCheck(sourceUrl)) {
-                m_workInProgress = true;
-                emit workInProgressChanged();
-                m_status = QStringLiteral("Finding a working mirror...");
-                emit statusChanged();
-                std::thread([this, sourceUrl, video, serviceId, mediaId, mediaUrl, request]() {
-                    const QString resolved = foopipe::net::resolveWorkingMirror(sourceUrl);
-                    QMetaObject::invokeMethod(this, [this, resolved, video, serviceId, mediaId, mediaUrl, request]() {
-                        if (request != m_playRequestId) {
-                            return;
-                        }
-                        m_workInProgress = false;
-                        emit workInProgressChanged();
-                        beginPlayback(resolved, video, serviceId, mediaId, mediaUrl);
-                    }, Qt::QueuedConnection);
-                }).detach();
-                return;
-            }
-            beginPlayback(sourceUrl, video, serviceId, mediaId, mediaUrl);
+            continuePlayback(video, serviceId, mediaId, mediaUrl, request);
         }, Qt::QueuedConnection);
     }).detach();
+}
+
+void FooPipeApplication::prefetchMedia(const QString& serviceId, const QString& mediaId, const QString& mediaUrl)
+{
+    const QString extractionTarget = mediaUrl.isEmpty() ? mediaId : mediaUrl;
+    if (serviceId.isEmpty() || extractionTarget.isEmpty()) {
+        return;
+    }
+    const QString key = serviceId + QLatin1Char('|') + extractionTarget;
+    const bool fresh = QDateTime::currentSecsSinceEpoch() - m_prefetchedAt < 10 * 60;
+    if (key == m_prefetchKey && (m_prefetchInFlight || (fresh && !m_prefetchedVideo.isEmpty()))) {
+        return; // already fetching or fetched
+    }
+    m_prefetchKey = key;
+    m_prefetchInFlight = true;
+    m_prefetchedVideo.clear();
+    m_prefetchWaitingRequest = 0;
+    std::thread([this, serviceId, extractionTarget, key]() {
+        QVariantMap video = extractVideo(serviceId, extractionTarget);
+        QMetaObject::invokeMethod(this, [this, video, key]() {
+            if (key != m_prefetchKey) {
+                return; // another video was selected meanwhile
+            }
+            m_prefetchInFlight = false;
+            m_prefetchedVideo = video;
+            m_prefetchedAt = QDateTime::currentSecsSinceEpoch();
+            if (m_prefetchWaitingRequest != 0) {
+                const int request = m_prefetchWaitingRequest;
+                const QStringList media = m_prefetchWaitingMedia;
+                m_prefetchWaitingRequest = 0;
+                continuePlayback(video, media.value(0), media.value(1), media.value(2), request);
+            }
+        }, Qt::QueuedConnection);
+    }).detach();
+}
+
+void FooPipeApplication::continuePlayback(const QVariantMap& video, const QString& serviceId,
+    const QString& mediaId, const QString& mediaUrl, int request)
+{
+    if (request != m_playRequestId) {
+        return; // the user picked another media or pressed Stop meanwhile
+    }
+    m_extractedVideo = video;
+    m_workInProgress = false;
+    emit extractedVideoChanged();
+    emit workInProgressChanged();
+
+    // "Audio only" (Settings, or offered when video doesn't work on a
+    // device): play the audio stream and never touch the video decoder.
+    const bool audioOnly = getSetting(QStringLiteral("audioOnly"), QStringLiteral("false")).toString() == QStringLiteral("true");
+    QString sourceUrl = audioOnly
+        ? foopipe::streams::chooseAudioUrl(video.value(QStringLiteral("audioStreams")).toList())
+        : QString();
+    if (sourceUrl.isEmpty()) {
+        sourceUrl = foopipe::streams::choosePlaybackUrl(
+            video.value(QStringLiteral("videoStreams")).toList(),
+            video.value(QStringLiteral("audioStreams")).toList(),
+            getSetting(QStringLiteral("videoQuality"), foopipe::streams::defaultVideoQuality()).toString());
+    }
+
+    // media.ccc's CDN redirects to a random mirror that sometimes
+    // doesn't answer (#58): check it first, off the GUI thread.
+    if (foopipe::net::needsMirrorCheck(sourceUrl)) {
+        m_workInProgress = true;
+        emit workInProgressChanged();
+        m_status = QStringLiteral("Finding a working mirror...");
+        emit statusChanged();
+        std::thread([this, sourceUrl, video, serviceId, mediaId, mediaUrl, request]() {
+            const QString resolved = foopipe::net::resolveWorkingMirror(sourceUrl);
+            QMetaObject::invokeMethod(this, [this, resolved, video, serviceId, mediaId, mediaUrl, request]() {
+                if (request != m_playRequestId) {
+                    return;
+                }
+                m_workInProgress = false;
+                emit workInProgressChanged();
+                beginPlayback(resolved, video, serviceId, mediaId, mediaUrl);
+            }, Qt::QueuedConnection);
+        }).detach();
+        return;
+    }
+    beginPlayback(sourceUrl, video, serviceId, mediaId, mediaUrl);
 }
 
 void FooPipeApplication::beginPlayback(const QString& sourceUrl, const QVariantMap& video,
