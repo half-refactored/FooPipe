@@ -322,8 +322,8 @@ In the search field the keys type as usual.
 - **YouTube changes often.** If videos stop playing for everyone, FooPipe
   needs a newer built-in copy of yt-dlp, the tool that finds the video
   addresses. That comes with an app update.
-- **Bandcamp albums** play their first track; choose another track in the
-  Download dialog to save it.
+- **Bandcamp albums** play all tracks in order; « and » on the player page
+  skip between them. Downloads save one track (choose it in the dialog).
 - **Privacy:** FooPipe talks directly to the services. History, playlists and
   downloads stay on the phone and are removed when you uninstall FooPipe.
   Details: [PRIVACY.md](../PRIVACY.md).

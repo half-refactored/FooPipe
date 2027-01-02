@@ -213,6 +213,9 @@ ApplicationWindow {
         if (!nearEnd || Date.now() - sourceChangedAt < 3000)
             return
         endHandled = true
+        // An album: its next track first, then autoplay as usual.
+        if (foopipeApp.playTrack(foopipeApp.currentTrack + 1))
+            return
         if (autoplayEnabled && upNext() !== null) {
             playNextAutomatically()
         } else {
@@ -3275,6 +3278,39 @@ ApplicationWindow {
                             }
                         }
 
+                        // Album: which track plays, previous / next track.
+                        RowLayout {
+                            readonly property var tracks: foopipeApp.playingTracks
+                            readonly property int track: foopipeApp.currentTrack
+                            Layout.fillWidth: true
+                            visible: tracks.length > 1
+                            spacing: space2
+                            IconButton {
+                                size: 40
+                                glyph: "\u00ab"
+                                enabled: parent.track > 0
+                                opacity: enabled ? 1 : 0.4
+                                onClicked: foopipeApp.playTrack(parent.track - 1)
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: parent.tracks.length > 1
+                                    ? "Track " + (parent.track + 1) + " of " + parent.tracks.length
+                                      + "  ·  " + (parent.tracks[parent.track].title || "")
+                                    : ""
+                                color: primaryText
+                                font.pixelSize: 14
+                                elide: Text.ElideRight
+                            }
+                            IconButton {
+                                size: 40
+                                glyph: "\u00bb"
+                                enabled: parent.track + 1 < parent.tracks.length
+                                opacity: enabled ? 1 : 0.4
+                                onClicked: foopipeApp.playTrack(parent.track + 1)
+                            }
+                        }
+
                         AccentButton {
                             Layout.fillWidth: true
                             visible: canSubscribe(loadedResult)
@@ -3493,18 +3529,6 @@ ApplicationWindow {
                             }
                         }
 
-                        // Follow the channel of what is playing.
-                        AccentButton {
-                            Layout.fillWidth: true
-                            visible: canSubscribe(loadedResult)
-                            implicitHeight: 40
-                            primary: false
-                            font.pixelSize: 14
-                            glyph: isSubscribedTo(loadedResult) ? "\u2713" : "\u2665"
-                            text: (isSubscribedTo(loadedResult) ? "Subscribed: " : "Subscribe to ")
-                                + channelLabel(loadedResult)
-                            onClicked: toggleSubscription(loadedResult)
-                        }
 
                         RowLayout {
                             Layout.fillWidth: true

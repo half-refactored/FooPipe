@@ -354,6 +354,10 @@ QVariantMap FooPipeApplication::extractVideo(const QString& serviceId, const QSt
                 audioStreams.append(map);
             }
             result.insert(QStringLiteral("audioStreams"), audioStreams);
+            // An album: the player goes through all tracks, in order.
+            if (audioStreams.size() > 1) {
+                result.insert(QStringLiteral("tracks"), audioStreams);
+            }
             return result;
         }
     }
@@ -565,6 +569,9 @@ bool FooPipeApplication::playLocalFile(const QString& path)
         return false;
     }
     cancelPendingPlayback();
+    m_playingTracks.clear();
+    m_currentTrack = 0;
+    emit playingTracksChanged();
     m_playbackEngine.stop();
     m_playbackEngine.setSource(QUrl::fromLocalFile(path).toString());
     m_playbackEngine.play();
@@ -1280,9 +1287,16 @@ void FooPipeApplication::continuePlayback(const QVariantMap& video, const QStrin
     beginPlayback(sourceUrl, video, serviceId, mediaId, mediaUrl);
 }
 
-void FooPipeApplication::beginPlayback(const QString& sourceUrl, const QVariantMap& video,
+void FooPipeApplication::beginPlayback(const QString& chosenUrl, const QVariantMap& video,
     const QString& serviceId, const QString& mediaId, const QString& mediaUrl)
 {
+    QString sourceUrl = chosenUrl;
+    m_playingTracks = video.value(QStringLiteral("tracks")).toList();
+    m_currentTrack = 0;
+    if (!m_playingTracks.isEmpty()) {
+        sourceUrl = m_playingTracks.first().toMap().value(QStringLiteral("url")).toString();
+    }
+    emit playingTracksChanged();
     if (!sourceUrl.isEmpty()) {
         m_playbackEngine.setSource(sourceUrl);
         m_playbackEngine.play();
@@ -1303,6 +1317,25 @@ void FooPipeApplication::beginPlayback(const QString& sourceUrl, const QVariantM
             : foopipe::net::friendlyError(video.value(QStringLiteral("error")).toString()))
         : QStringLiteral("Player ready");
     emit statusChanged();
+}
+
+bool FooPipeApplication::playTrack(int index)
+{
+    if (index < 0 || index >= m_playingTracks.size()) {
+        return false;
+    }
+    const QString url = m_playingTracks.at(index).toMap().value(QStringLiteral("url")).toString();
+    if (url.isEmpty()) {
+        return false;
+    }
+    m_currentTrack = index;
+    emit playingTracksChanged();
+    m_playbackEngine.stop();
+    m_playbackEngine.setSource(url);
+    m_playbackEngine.play();
+    emit playbackSourceChanged();
+    emit playbackStateChanged();
+    return true;
 }
 
 bool FooPipeApplication::playAudioOnly()

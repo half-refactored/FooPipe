@@ -7,10 +7,13 @@
   its app API (discography with release dates).
 - **Bandcamp works again:** Bandcamp's web pages show scripts a bot check,
   so search returned nothing and albums didn't play. Search, playback and
-  subscriptions now use Bandcamp's app API; albums play their first track.
-- **Subscribe from the player:** the player page has a "Subscribe to
-  <channel>" button next to Playlist and Download. Videos started from
-  history or from a link get their YouTube channel from the extraction.
+  subscriptions now use Bandcamp's app API. Albums play all their tracks in
+  order ("Track 3 of 16" with « » on the player page); autoplay continues
+  after the last one.
+- **Subscribe from the player also for history and links:** videos started
+  from the watch history or a link had no channel, so the player's
+  Subscribe button stayed hidden. The channel now comes from the
+  extraction (YouTube, Bandcamp).
 - **Selection stays with its list:** a video selected in the feed no longer
   shows its sheet on the Subscriptions page (and the other way round), also
   after a visit to the player or Library in between.
